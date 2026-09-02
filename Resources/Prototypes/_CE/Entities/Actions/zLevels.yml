@@ -3,6 +3,7 @@
   name: Move up
   description: Move up one Z-Level
   components:
+  - type: Action
   - type: InstantAction
     checkCanInteract: false
     icon:
@@ -15,6 +16,7 @@
   name: Move down
   description: Move down one Z-Level
   components:
+  - type: Action
   - type: InstantAction
     checkCanInteract: false
     icon:
@@ -27,6 +29,7 @@
   name: Look up
   description: You lift your head and look up at the sky.
   components:
+  - type: Action
   - type: InstantAction
     checkCanInteract: false
     icon:
