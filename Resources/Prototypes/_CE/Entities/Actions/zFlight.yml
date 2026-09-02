@@ -3,6 +3,7 @@
   name: Fly up
   description: Beat your wings and rise one Z-Level.
   components:
+  - type: Action
   - type: InstantAction
     checkCanInteract: false
     icon:
@@ -15,6 +16,7 @@
   name: Fly down
   description: Ease off and descend one Z-Level.
   components:
+  - type: Action
   - type: InstantAction
     checkCanInteract: false
     icon:
@@ -27,6 +29,7 @@
   name: Toggle flight
   description: Take to the air, or set back down.
   components:
+  - type: Action
   - type: InstantAction
     checkCanInteract: false
     icon:
