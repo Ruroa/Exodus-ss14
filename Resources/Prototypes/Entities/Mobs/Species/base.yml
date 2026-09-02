@@ -279,6 +279,7 @@
   - type: FireVisuals
     alternateState: Standing
   - type: StunVisuals
+  - type: CanMoveInAir # Monolith: Allow air movement for Z levels (:3)
 
 - type: entity
   save: false
