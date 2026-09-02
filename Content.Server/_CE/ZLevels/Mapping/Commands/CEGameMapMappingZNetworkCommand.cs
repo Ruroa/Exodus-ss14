@@ -7,6 +7,7 @@ using Content.Server._CE.ZLevels.Core;
 using Content.Server._CE.ZLevels.Core.Components;
 using Content.Server.Administration;
 using Content.Server.GameTicking;
+using Content.Server.Maps;
 using Content.Shared.Administration;
 using Content.Shared.Maps;
 using Robust.Server.GameObjects;
@@ -107,14 +108,15 @@ public sealed partial class CEGameMapMappingZNetworkCommand : LocalizedEntityCom
         var opts = new DeserializationOptions {StoreYamlUids = true};
 
         //Load default map
-        if (!_mapLoader.TryLoadMap(mapProto.MapPath, out var defaultMapEnt, out _, opts))
+        if (!_mapLoader.TryLoadMap(mapProto.MapPath, out var defaultMapEnt, out _, opts) ||
+            defaultMapEnt is not { } defaultMap)
         {
             shell.WriteError($"Failed to load default zNetwork map: {mapProto.MapPath.ToString()}!");
             return;
         }
-        dict.Add(defaultMapEnt.Value, 0);
-        createdMaps.Add(defaultMapEnt.Value.Comp.MapId);
-        _meta.SetEntityName(defaultMapEnt.Value, $"Mapping {mapProto.MapName}");
+        dict.Add(defaultMap.Owner, 0);
+        createdMaps.Add(defaultMap.Comp.MapId);
+        _meta.SetEntityName(defaultMap.Owner, $"Mapping {mapProto.MapName}");
 
         //Loading maps below first
         var depth = zNetwork.MapsBelow.Count * -1;
@@ -177,7 +179,8 @@ public sealed partial class CEGameMapMappingZNetworkCommand : LocalizedEntityCom
 
         // map successfully created. run misc helpful mapping commands
         if (player.AttachedEntity is { Valid: true } playerEntity &&
-            EntityManager.GetComponent<MetaDataComponent>(playerEntity).EntityPrototype?.ID != GameTicker.AdminObserverPrototypeName)
+            (EntityManager.GetComponent<MetaDataComponent>(playerEntity).EntityPrototype is not { } proto ||
+             proto != GameTicker.AdminObserverPrototypeName))
         {
             shell.ExecuteCommand("aghost");
         }
@@ -188,7 +191,7 @@ public sealed partial class CEGameMapMappingZNetworkCommand : LocalizedEntityCom
 
         //TODO: Autosaves
 
-        shell.ExecuteCommand($"tp 0 0 {defaultMapEnt.Value.Comp.MapId}");
+        shell.ExecuteCommand($"tp 0 0 {defaultMap.Comp.MapId}");
         shell.RemoteExecuteCommand("mappingclientsidesetup");
         foreach (var mapId in createdMaps)
         {

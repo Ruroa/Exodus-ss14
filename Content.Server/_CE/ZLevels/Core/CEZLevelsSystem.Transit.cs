@@ -8,6 +8,7 @@ using Content.Server._CE.ZLevels.Core.Components;
 using Content.Server.Shuttles.Systems;
 using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared._CE.ZLevels.Core.EntitySystems;
+using Content.Shared.Shuttles.Components;
 using Robust.Server.GameStates;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -100,12 +101,59 @@ public sealed partial class CEZLevelsSystem
     {
         var sourceMap = Transform(grid).MapUid;
 
-        var movedGrids = new HashSet<EntityUid>();
-        _shuttle.GetAllDockedShuttles(grid, movedGrids);
-        movedGrids.Add(grid);
-        movedGrids.RemoveWhere(uid => Transform(uid).MapUid != sourceMap);
+        var movedGrids = new HashSet<EntityUid> { grid };
+        var pending = new Queue<EntityUid>();
+        pending.Enqueue(grid);
+
+        while (pending.TryDequeue(out var currentGrid))
+        {
+            foreach (var dock in _dockSystem.GetDocks(currentGrid))
+            {
+                if (dock.Comp.DockedWith is not { } otherDock ||
+                    !TryComp<TransformComponent>(otherDock, out var otherXform) ||
+                    otherXform.GridUid is not { } otherGrid ||
+                    otherXform.MapUid != sourceMap ||
+                    !movedGrids.Add(otherGrid))
+                {
+                    continue;
+                }
+
+                pending.Enqueue(otherGrid);
+            }
+        }
 
         return movedGrids;
+    }
+
+    /// <summary>
+    /// Recreates docking joints after moving a connected grid set between maps.
+    /// </summary>
+    private void RedockGridSet(HashSet<EntityUid> movedGrids)
+    {
+        var handledDocks = new HashSet<EntityUid>();
+        var pairs = new List<(Entity<DockingComponent> First, Entity<DockingComponent> Second)>();
+
+        foreach (var gridUid in movedGrids)
+        {
+            foreach (var dock in _dockSystem.GetDocks(gridUid))
+            {
+                if (!handledDocks.Add(dock.Owner) ||
+                    dock.Comp.DockedWith is not { } otherDock ||
+                    !TryComp<DockingComponent>(otherDock, out var otherComp))
+                {
+                    continue;
+                }
+
+                handledDocks.Add(otherDock);
+                pairs.Add((dock, (otherDock, otherComp)));
+            }
+        }
+
+        foreach (var (first, second) in pairs)
+        {
+            _dockSystem.Undock(first);
+            _dockSystem.Dock(first, second);
+        }
     }
 
     /// <summary>
@@ -144,10 +192,11 @@ public sealed partial class CEZLevelsSystem
             }
         }
 
+        RedockGridSet(movedGrids);
+
         var ev = new CEZLevelMapMoveEvent(offset, depth);
         foreach (var gridUid in movedGrids)
         {
-            _dockSystem.RedockDocks(gridUid);
             _console.RefreshShuttleConsoles(gridUid);
 
             RaiseLocalEvent(gridUid, ref ev);

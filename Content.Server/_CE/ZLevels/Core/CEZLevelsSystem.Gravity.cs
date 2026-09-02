@@ -354,7 +354,7 @@ public sealed partial class CEZLevelsSystem
         {
             tileCount++;
             var coords = _map.GridTileToLocal(ent, ent.Comp1, tileRef.Value.GridIndices);
-            _explosion.QueueExplosion(coords,
+            _explosion.QueueExplosion(_transform.ToMapCoordinates(coords),
                 ExplosionSystem.DefaultExplosionPrototypeId,
                 ent.Comp2.CrashTileIntensity,
                 ent.Comp2.CrashTileSlope,

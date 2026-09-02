@@ -43,7 +43,8 @@ public sealed partial class CEZLevelsSpeakingSystem : EntitySystem
         if (sourceMap is null)
             return;
 
-        if (args.IsWhisper == true) // curse of chatcode broken we can just do this now
+        // Exodus marks whispers by providing their obfuscated message.
+        if (args.ObfuscatedMessage != null)
             return;
 
         var globalPosition = _transform.GetWorldPosition(xform);
