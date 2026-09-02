@@ -4,6 +4,7 @@
  */
 
 using Content.Server.Actions;
+using Content.Server.Damage.Systems;
 using Content.Shared._CE.ZLevels.Flight;
 using Content.Shared._CE.ZLevels.Flight.Components;
 using Content.Shared.Damage.Components;
