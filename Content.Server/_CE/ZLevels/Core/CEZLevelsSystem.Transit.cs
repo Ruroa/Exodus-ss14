@@ -5,6 +5,7 @@
 
 using System.Numerics;
 using Content.Server._CE.ZLevels.Core.Components;
+using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
 using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared._CE.ZLevels.Core.EntitySystems;
@@ -342,7 +343,7 @@ public sealed partial class CEZLevelsSystem
 
             if (!TryMapDown(lower, out var newLower))
             {
-                // Once again, give procgen a chance.
+                // Once again, give procgen a chance here.
                 RaiseExpandEvent(lower, up: false);
 
                 if (!TryMapDown(lower, out newLower))
