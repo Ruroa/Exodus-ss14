@@ -39,9 +39,12 @@ public sealed partial class CEZLevelsSystem
         SubscribeLocalEvent<PlayerDetachedEvent>(OnPlayerDetached);
 
         SubscribeLocalEvent<CEZLevelViewerComponent, MapInitEvent>(OnViewerInit);
-        SubscribeLocalEvent<CEZLevelViewerComponent, ComponentRemove>(OnCompRemove);
+        SubscribeLocalEvent<CEZLevelViewerComponent, ComponentShutdown>(OnCompShutdown);
+        SubscribeLocalEvent<CEZLevelViewerComponent, MetaFlagRemoveAttemptEvent>(OnViewerMetaFlagRemoveAttempt);
 
         SubscribeLocalEvent<CEZLevelViewerComponent, MapUidChangedEvent>(OnViewerMapUidChanged);
+        SubscribeLocalEvent<CEZLevelViewerComponent, EntParentChangedMessage>(OnViewerParentChanged);
+        SubscribeLocalEvent<EyeComponent, EntityTerminatingEvent>(OnEyeTerminating);
         SubscribeLocalEvent<CEZPhysicsComponent, CEZLevelFallMapEvent>(OnZLevelFall);
     }
 
@@ -114,16 +117,30 @@ public sealed partial class CEZLevelsSystem
         _meta.AddFlag(ent, MetaDataFlags.ExtraTransformEvents);
     }
 
-    private void OnCompRemove(Entity<CEZLevelViewerComponent> ent, ref ComponentRemove args)
+    private void OnCompShutdown(Entity<CEZLevelViewerComponent> ent, ref ComponentShutdown args)
     {
         _actions.RemoveAction(ent.Comp.ActionEntity);
-        _meta.RemoveFlag(ent, MetaDataFlags.ExtraTransformEvents);
+        if (MetaData(ent).EntityLifeStage < EntityLifeStage.Terminating)
+            _meta.RemoveFlag(ent, MetaDataFlags.ExtraTransformEvents);
         _dirtyViewers.Remove(ent.Owner);
 
         foreach (var eye in ent.Comp.Eyes)
         {
             QueueDel(eye);
         }
+    }
+
+    private void OnViewerMetaFlagRemoveAttempt(Entity<CEZLevelViewerComponent> ent, ref MetaFlagRemoveAttemptEvent args)
+    {
+        if (args.Flag == MetaDataFlags.ExtraTransformEvents && ent.Comp.LifeStage <= ComponentLifeStage.Running)
+            args.Cancelled = true;
+    }
+
+    private void OnEyeTerminating(Entity<EyeComponent> ent, ref EntityTerminatingEvent args)
+    {
+        var query = EntityQueryEnumerator<CEZLevelViewerComponent>();
+        while (query.MoveNext(out _, out var viewer))
+            viewer.Eyes.Remove(ent.Owner);
     }
 
     private void OnPlayerAttached(PlayerAttachedEvent ev)
@@ -141,6 +158,34 @@ public sealed partial class CEZLevelsSystem
     {
         // "Why don't you just move the viewer here" Because doing that causes a really stupid crash (I miss you already, Fable) that deferring it mitigates.
         _dirtyViewers.Add(ent.Owner);
+    }
+
+    private void OnViewerParentChanged(Entity<CEZLevelViewerComponent> ent, ref EntParentChangedMessage args)
+    {
+        _dirtyViewers.Add(ent.Owner);
+    }
+
+    private void RefreshViewersForNetwork(Entity<CEZMapNetworkComponent> network)
+    {
+        var query = EntityQueryEnumerator<CEZLevelViewerComponent, TransformComponent>();
+        while (query.MoveNext(out var viewerUid, out _, out var xform))
+        {
+            if (xform.MapUid is { } map && network.Comp.ZLevelByEntity.ContainsKey(map))
+            {
+                _dirtyViewers.Add(viewerUid);
+                continue;
+            }
+
+            if (xform.MapUid is not { } transitMap ||
+                !TryComp<CEZTransitMapComponent>(transitMap, out var transit))
+                continue;
+
+            if (transit.LowerMap is { } lower && network.Comp.ZLevelByEntity.ContainsKey(lower) ||
+                transit.UpperMap is { } upper && network.Comp.ZLevelByEntity.ContainsKey(upper))
+            {
+                _dirtyViewers.Add(viewerUid);
+            }
+        }
     }
 
     private void UpdateViewer(Entity<CEZLevelViewerComponent> ent)

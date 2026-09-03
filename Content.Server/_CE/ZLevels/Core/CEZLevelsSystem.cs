@@ -11,6 +11,7 @@ using Content.Shared._CE.ZLevels.Core.EntitySystems;
 using JetBrains.Annotations;
 using Robust.Server.GameObjects;
 using Robust.Shared.EntitySerialization.Systems;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
 
@@ -38,6 +39,7 @@ public sealed partial class CEZLevelsSystem : CESharedZLevelsSystem
         InitializeTransit();
 
         SubscribeLocalEvent<CEStationZLevelsComponent, StationPostInitEvent>(OnStationPostInit);
+        SubscribeLocalEvent<MapRemovedEvent>(OnMapRemoved);
     }
 
     private void OnStationPostInit(Entity<CEStationZLevelsComponent> ent, ref StationPostInitEvent args)
@@ -46,12 +48,6 @@ public sealed partial class CEZLevelsSystem : CESharedZLevelsSystem
             return;
 
         var stationName = MetaData(ent).EntityName;
-        var stationNetwork = CreateMapNetwork(ent.Comp.ZLevelsComponentOverrides);
-
-        ent.Comp.ZNetworkEntity = stationNetwork;
-
-        _meta.SetEntityName(ent.Comp.ZNetworkEntity.Value, $"Station z-Network: {stationName}");
-
         var mainGrid = _station.GetLargestGrid(ent.Owner);
         if (mainGrid is null)
             throw new Exception("Station has no grids to base z-levels off of!");
@@ -63,6 +59,7 @@ public sealed partial class CEZLevelsSystem : CESharedZLevelsSystem
         {
             { mainMapEnt, 0 }
         };
+        var loadedMaps = new List<Entity<MapComponent>>();
 
         // Loading maps below first
         var depth = ent.Comp.MapsBelow.Count * -1;
@@ -70,15 +67,13 @@ public sealed partial class CEZLevelsSystem : CESharedZLevelsSystem
         {
             if (!_mapLoader.TryLoadMap(mapBelow, out var mapEnt, out _))
             {
-                Log.Error($"Failed to load map for Station zNetwork at depth {depth}!");
-                continue;
+                RollbackLoadedZMaps(loadedMaps);
+                throw new InvalidOperationException($"Failed to load map for station z-network at depth {depth}.");
             }
 
             Log.Info($"Created map {mapEnt.Value.Comp.MapId} for Station zNetwork at level {depth}");
-            _map.InitializeMap(mapEnt.Value.Comp.MapId);
             _meta.SetEntityName(mapEnt.Value, $"{stationName} [{depth}]");
-            if (_mapGridQuery.HasComp(mapEnt.Value)) //Adding zlevel map to station, if it is planetmap
-                _station.AddGridToStation(ent, mapEnt.Value);
+            loadedMaps.Add(mapEnt.Value);
             dict.Add(mapEnt.Value, depth);
             depth++;
         }
@@ -89,20 +84,42 @@ public sealed partial class CEZLevelsSystem : CESharedZLevelsSystem
         {
             if (!_mapLoader.TryLoadMap(mapAbove, out var mapEnt, out _))
             {
-                Log.Error($"Failed to load map for Station zNetwork at depth {depth}!");
-                continue;
+                RollbackLoadedZMaps(loadedMaps);
+                throw new InvalidOperationException($"Failed to load map for station z-network at depth {depth}.");
             }
 
             Log.Info($"Created map {mapEnt.Value.Comp.MapId} for Station zNetwork at level {depth}");
-            _map.InitializeMap(mapEnt.Value.Comp.MapId);
             _meta.SetEntityName(mapEnt.Value, $"{stationName} [{depth}]");
-            if (_mapGridQuery.HasComp(mapEnt.Value)) //Adding zlevel map to station, if it is planetmap
-                _station.AddGridToStation(ent, mapEnt.Value);
+            loadedMaps.Add(mapEnt.Value);
             dict.Add(mapEnt.Value, depth);
             depth++;
         }
 
-        TryAddMapsIntoNetwork(stationNetwork, dict);
+        var stationNetwork = CreateMapNetwork(ent.Comp.ZLevelsComponentOverrides);
+        _meta.SetEntityName(stationNetwork, $"Station z-Network: {stationName}");
+        if (!TryAddMapsIntoNetwork(stationNetwork, dict))
+        {
+            RollbackLoadedZMaps(loadedMaps);
+            QueueDel(stationNetwork);
+            throw new InvalidOperationException($"Failed to attach maps to station z-network for {stationName}.");
+        }
+
+        ent.Comp.ZNetworkEntity = stationNetwork;
+        foreach (var mapEnt in loadedMaps)
+        {
+            if (_mapGridQuery.HasComp(mapEnt))
+                _station.AddGridToStation(ent, mapEnt);
+            _map.InitializeMap(mapEnt.Comp.MapId);
+        }
+    }
+
+    private void RollbackLoadedZMaps(IEnumerable<Entity<MapComponent>> maps)
+    {
+        foreach (var map in maps)
+        {
+            if (!TerminatingOrDeleted(map))
+                QueueDel(map);
+        }
     }
 
     /// <summary>

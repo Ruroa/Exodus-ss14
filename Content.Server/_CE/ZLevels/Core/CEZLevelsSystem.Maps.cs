@@ -7,6 +7,8 @@ using System.Linq;
 using Content.Server._CE.ZLevels.PVS;
 using Content.Shared._CE.ZLevels.Core.Components;
 using JetBrains.Annotations;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._CE.ZLevels.Core;
@@ -20,13 +22,18 @@ public sealed partial class CEZLevelsSystem
     public Entity<CEZMapNetworkComponent> CreateMapNetwork(ComponentRegistry? components = null)
     {
         var ent = Spawn();
-
-        var zLevel = EnsureComp<CEZMapNetworkComponent>(ent);
-        EnsureComp<CEPvsOverrideComponent>(ent);
-
-        zLevel.Components = components ?? new ComponentRegistry();
-
-        return (ent, zLevel);
+        try
+        {
+            var zLevel = EnsureComp<CEZMapNetworkComponent>(ent);
+            EnsureComp<CEPvsOverrideComponent>(ent);
+            zLevel.Components = components ?? new ComponentRegistry();
+            return (ent, zLevel);
+        }
+        catch
+        {
+            QueueDel(ent);
+            throw;
+        }
     }
 
     /// <summary>
@@ -35,71 +42,115 @@ public sealed partial class CEZLevelsSystem
     [PublicAPI]
     public bool TryAddMapsIntoNetwork(Entity<CEZMapNetworkComponent> network, Dictionary<EntityUid, int> maps)
     {
-        var success = true;
+        if (!CanAddMapsIntoNetwork(network, maps))
+            return false;
+
         foreach (var (mapUid, depth) in maps)
         {
-            if (TryGetMapNetwork(mapUid, out var otherNetwork))
-            {
-                Log.Error($"Failed attempt to add map {mapUid} to ZLevelNetwork {network}: This map is already in another network {otherNetwork}.");
-                success = false;
-            }
-
-            if (network.Comp.ZLevels.ContainsKey(depth))
-            {
-                Log.Error($"Failed to add map {mapUid} to ZLevelNetwork {network}: This depth is already occupied.");
-                success = false;
-            }
-
-            if (network.Comp.ZLevels.ContainsValue(mapUid))
-            {
-                Log.Error($"Failed attempt to add map {mapUid} to ZLevelNetwork {network} at depth {depth}: This map is already in this network.");
-                success = false;
-            }
-
             network.Comp.ZLevels[depth] = mapUid;
             network.Comp.ZLevelByEntity[mapUid] = depth;
-
-            Dirty(network);
-
-            // Welcome to fast api code
-            QuickApiCache(network, mapUid, depth);
-
             var levelMapComponent = EnsureComp<CEZMapComponent>(mapUid);
             levelMapComponent.Depth = depth;
             levelMapComponent.NetworkUid = network;
+        }
 
-            if (network.Comp.ZLevels.TryGetValue(depth + 1, out var aboveMapUid))
-                levelMapComponent.MapAbove = aboveMapUid;
-
-            if (network.Comp.ZLevels.TryGetValue(depth - 1, out var belowMapUid))
-                levelMapComponent.MapBelow = belowMapUid;
-
+        // Resolve every neighbour only after the complete batch has been added. This avoids
+        // order-dependent one-way links when multiple maps are attached together.
+        foreach (var (mapUid, depth) in maps)
+        {
+            var levelMapComponent = Comp<CEZMapComponent>(mapUid);
+            levelMapComponent.MapAbove = network.Comp.ZLevels.GetValueOrDefault(depth + 1);
+            levelMapComponent.MapBelow = network.Comp.ZLevels.GetValueOrDefault(depth - 1);
             Dirty(mapUid, levelMapComponent);
+        }
 
+        RebuildSortedCache(network);
+        Dirty(network);
+
+        foreach (var (mapUid, depth) in maps)
+        {
             var ev = new CEMapAddedIntoZNetworkEvent(network, depth);
             RaiseLocalEvent(mapUid, ref ev);
         }
 
         RaiseLocalEvent(network, new CEZLevelMapNetworkUpdatedEvent());
+        RefreshViewersForNetwork(network);
 
-        return success;
+        return true;
     }
 
-    /// <summary>
-    /// Returns the map entity at a specific depth within a z-network, or false if none exists.
-    /// </summary>
-    [PublicAPI]
-    public bool TryGetMapAtDepth(Entity<CEZMapNetworkComponent?> network, int depth, out EntityUid mapUid)
+    private bool CanAddMapsIntoNetwork(Entity<CEZMapNetworkComponent> network, Dictionary<EntityUid, int> maps)
     {
-        mapUid = EntityUid.Invalid;
+        var seenMaps = new HashSet<EntityUid>();
+        var seenDepths = new HashSet<int>();
 
-        if (!Resolve(network, ref network.Comp, false) ||
-            !network.Comp.ZLevels.TryGetValue(depth, out var uid) ||
-            uid is not { } validUid)
-            return false;
+        foreach (var (mapUid, depth) in maps)
+        {
+            if (!seenMaps.Add(mapUid) || !seenDepths.Add(depth))
+            {
+                Log.Error($"Failed to add maps to ZLevelNetwork {network}: duplicate map or depth in the request.");
+                return false;
+            }
 
-        mapUid = validUid;
+            if (!TryComp<MapComponent>(mapUid, out _))
+            {
+                Log.Error($"Failed to add map {mapUid} to ZLevelNetwork {network}: entity is not a map.");
+                return false;
+            }
+
+            if (network.Comp.ZLevels.ContainsKey(depth) || network.Comp.ZLevelByEntity.ContainsKey(mapUid))
+            {
+                Log.Error($"Failed to add map {mapUid} at depth {depth} to ZLevelNetwork {network}: map or depth is already present.");
+                return false;
+            }
+
+            if (TryGetMapNetwork(mapUid, out var otherNetwork))
+            {
+                Log.Error($"Failed to add map {mapUid} to ZLevelNetwork {network}: map already belongs to {otherNetwork}.");
+                return false;
+            }
+        }
+
         return true;
+    }
+
+    private void OnMapRemoved(MapRemovedEvent args)
+    {
+        var query = EntityQueryEnumerator<CEZMapNetworkComponent>();
+        while (query.MoveNext(out var networkUid, out var network))
+        {
+            if (!network.ZLevelByEntity.Remove(args.Uid, out var depth))
+                continue;
+
+            network.ZLevels.Remove(depth);
+            if (network.ZLevels.TryGetValue(depth + 1, out var above) &&
+                above is { } aboveUid &&
+                TryComp<CEZMapComponent>(aboveUid, out var aboveComp))
+            {
+                aboveComp.MapBelow = null;
+                Dirty(aboveUid, aboveComp);
+            }
+
+            if (network.ZLevels.TryGetValue(depth - 1, out var below) &&
+                below is { } belowUid &&
+                TryComp<CEZMapComponent>(belowUid, out var belowComp))
+            {
+                belowComp.MapAbove = null;
+                Dirty(belowUid, belowComp);
+            }
+
+            var networkEnt = new Entity<CEZMapNetworkComponent>(networkUid, network);
+            if (network.ZLevels.Count == 0)
+            {
+                QueueDel(networkUid);
+                continue;
+            }
+
+            RebuildSortedCache(networkEnt);
+            Dirty(networkEnt);
+            RaiseLocalEvent(networkUid, new CEZLevelMapNetworkUpdatedEvent());
+            RefreshViewersForNetwork(networkEnt);
+        }
     }
 
     /// <summary>
@@ -123,62 +174,21 @@ public sealed partial class CEZLevelsSystem
         QueueDel(networkUid);
     }
 
-    private void QuickApiCache(Entity<CEZMapNetworkComponent> network, EntityUid value, int depth)
+    private void RebuildSortedCache(Entity<CEZMapNetworkComponent> network)
     {
-        var comp = network.Comp;
-        var list = comp.SortedZLevels;
-
-        // Zero handling
-        if (comp.SortedMin == depth && comp.SortedMax == depth)
+        var levels = network.Comp.ZLevels;
+        network.Comp.SortedZLevels.Clear();
+        if (levels.Count == 0)
         {
-            list.Add(value);
+            network.Comp.SortedMin = 0;
+            network.Comp.SortedMax = 0;
             return;
         }
 
-        var min = comp.SortedMin;
-        var max = comp.SortedMax;
-
-        if (depth < min)
-        {
-            var delta = min - depth;
-            if (delta == 1)
-            {
-                list.Insert(0, value);
-
-                comp.SortedMin = depth;
-                Dirty(network);
-                return;
-            }
-
-            list.InsertRange(0, Enumerable.Repeat(EntityUid.Invalid, delta - 1));
-            list.Insert(0, value);
-
-            comp.SortedMin = depth;
-            Dirty(network);
-            return;
-        }
-
-        if (depth > max)
-        {
-            var delta = depth - max;
-            if (delta == 1)
-            {
-                list.Add(value);
-
-                comp.SortedMax = depth;
-                Dirty(network);
-                return;
-            }
-
-            list.AddRange(Enumerable.Repeat(EntityUid.Invalid, delta - 1));
-            list.Add(value);
-
-            comp.SortedMax = depth;
-            Dirty(network);
-            return;
-        }
-
-        list[depth - min] = value;
+        network.Comp.SortedMin = levels.Keys.Min();
+        network.Comp.SortedMax = levels.Keys.Max();
+        for (var depth = network.Comp.SortedMin; depth <= network.Comp.SortedMax; depth++)
+            network.Comp.SortedZLevels.Add(levels.GetValueOrDefault(depth) ?? EntityUid.Invalid);
     }
 }
 

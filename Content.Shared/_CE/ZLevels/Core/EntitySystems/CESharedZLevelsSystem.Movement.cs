@@ -6,22 +6,34 @@
 using System.Numerics;
 using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared.Chasm;
+using Content.Shared.Movement.Events;
+using Content.Shared.Movement.Pulling.Components;
 using JetBrains.Annotations;
 using Robust.Shared.Audio;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 
 namespace Content.Shared._CE.ZLevels.Core.EntitySystems;
 
 public abstract partial class CESharedZLevelsSystem
 {
     private readonly List<EntityUid> _dirtyMovementBodies = new();
+    private readonly HashSet<(EntityUid Puller, EntityUid Pulled)> _deferredPullJointRefreshes = new();
+    private readonly List<(EntityUid Puller, EntityUid Pulled)> _deferredPullJointRefreshBuffer = new();
 
     private void InitializeMovement()
     {
         SubscribeLocalEvent<CEZPhysicsComponent, CEZLevelMapMoveEvent>(OnZLevelMapMove);
         SubscribeLocalEvent<CEZPhysicsComponent, MoveEvent>(OnMoveEvent);
         SubscribeLocalEvent<CEZMapComponent, TileChangedEvent>(OnTileChanged);
+        SubscribeLocalEvent<CEZPhysicsComponent, IsVirtualGroundForMovementEvent>(OnVirtualGround);
+    }
+
+    private void OnVirtualGround(Entity<CEZPhysicsComponent> ent, ref IsVirtualGroundForMovementEvent args)
+    {
+        if (!args.Grounded)
+            args.Grounded = ent.Comp.CachedStickyGround && MathF.Abs(DistanceToGround(ent)) <= 0.05f;
     }
 
     /// <summary>
@@ -201,6 +213,9 @@ public abstract partial class CESharedZLevelsSystem
                 if (!_zHighGroundQuery.TryComp(uid, out var heightComp))
                     continue;
 
+                if (floor == 0 && heightComp.SupportOnlyFromAbove)
+                    continue;
+
                 var dir = Transform(uid.Value).LocalRotation.GetCardinalDir();
 
                 var gridLocal = _map.WorldToLocal(gridUid, grid, worldPos);
@@ -237,10 +252,21 @@ public abstract partial class CESharedZLevelsSystem
 
                 var groundYInterp = MathHelper.Lerp(y0, y1, frac);
 
-                if (target.Comp.Velocity < 0 && target.Comp.Velocity > -2f && heightComp.Stick)
+                if (target.Comp.Velocity <= 0.01f && target.Comp.Velocity > -4f && heightComp.Stick)
                     stickyGround = true;
 
                 return -floor + groundYInterp;
+            }
+
+            // A wall on the level below provides a walkable top even without a floor tile.
+            if (floor > 0)
+            {
+                var anchored = _map.GetAnchoredEntitiesEnumerator(gridUid, grid, gridTile);
+                while (anchored.MoveNext(out var uid))
+                {
+                    if (_tags.HasTag(uid.Value, WallTag))
+                        return -floor + 1f;
+                }
             }
 
             //No ZEntities found, check floor tiles
@@ -417,13 +443,67 @@ public abstract partial class CESharedZLevelsSystem
         if (offset < 0 && TryFindTransitLanding(ent, map.Value.Owner, targetMap.Owner, out var transitMapId))
             destMapId = transitMapId;
 
+        if (TryComp<PullableComponent>(ent, out var entPullable) && entPullable.Puller is { } entPuller)
+            _pulling.TryStopPull(ent, entPullable, entPuller);
+
+        EntityUid? pulledUid = null;
+        Angle pulledRotation = default;
+        Vector2 pulledPosition = default;
+        if (TryComp<PullerComponent>(ent, out var puller) &&
+            puller.Pulling is { } pulled &&
+            TryComp<PullableComponent>(pulled, out var pullable))
+        {
+            pulledUid = pulled;
+            pulledRotation = _transform.GetWorldRotation(pulled);
+            pulledPosition = _transform.GetWorldPosition(pulled);
+
+            // A longer pull chain cannot be moved atomically. Keep the direct pair and end its tail.
+            if (TryComp<PullerComponent>(pulled, out var chainedPuller) &&
+                chainedPuller.Pulling is { } chained &&
+                TryComp<PullableComponent>(chained, out var chainedPullable))
+                _pulling.TryStopPull(chained, chainedPullable, pulled);
+
+            _pulling.TryDetachPullJointForTransfer(ent, pulled, puller, pullable);
+        }
+
         _transform.SetMapCoordinates(ent, new MapCoordinates(_transform.GetWorldPosition(ent), destMapId));
         _transform.SetWorldRotation(ent, worldRot);
 
         var ev = new CEZLevelMapMoveEvent(offset, targetMap.Comp.Depth);
         RaiseLocalEvent(ent, ref ev);
 
+        if (pulledUid is { } pulledEntity)
+        {
+            _transform.SetMapCoordinates(pulledEntity, new MapCoordinates(pulledPosition, destMapId));
+            _transform.SetWorldRotation(pulledEntity, pulledRotation);
+            var pulledEv = new CEZLevelMapMoveEvent(offset, targetMap.Comp.Depth);
+            RaiseLocalEvent(pulledEntity, ref pulledEv);
+            _deferredPullJointRefreshes.Add((ent, pulledEntity));
+        }
+
         return true;
+    }
+
+    private void FlushDeferredPullJointRefreshes()
+    {
+        if (_deferredPullJointRefreshes.Count == 0)
+            return;
+
+        _deferredPullJointRefreshBuffer.Clear();
+        _deferredPullJointRefreshBuffer.AddRange(_deferredPullJointRefreshes);
+        _deferredPullJointRefreshes.Clear();
+
+        foreach (var (puller, pulled) in _deferredPullJointRefreshBuffer)
+        {
+            if (TerminatingOrDeleted(puller) || TerminatingOrDeleted(pulled) ||
+                !TryComp<PullerComponent>(puller, out var pullerComp) ||
+                !TryComp<PullableComponent>(pulled, out var pullableComp))
+                continue;
+
+            _pulling.TryRefreshPullJointForTransfer(puller, pulled, pullerComp, pullableComp);
+        }
+
+        _deferredPullJointRefreshBuffer.Clear();
     }
 
     private bool TryFindTransitLanding(EntityUid ent, EntityUid upperMap, EntityUid lowerMap, out MapId transitMapId)

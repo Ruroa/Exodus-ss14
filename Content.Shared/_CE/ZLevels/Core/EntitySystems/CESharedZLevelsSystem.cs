@@ -7,7 +7,9 @@ using System.Diagnostics.CodeAnalysis;
 using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared.ActionBlocker;
 using Content.Shared.CCVar;
+using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Popups;
+using Content.Shared.Tag;
 using JetBrains.Annotations;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Configuration;
@@ -16,6 +18,7 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._CE.ZLevels.Core.EntitySystems;
@@ -34,6 +37,10 @@ public abstract partial class CESharedZLevelsSystem : EntitySystem
     [Dependency] private EntityLookupSystem _lookup = null!;
     [Dependency] private SharedMapSystem _map = null!;
     [Dependency] private SharedPopupSystem _popup = null!;
+    [Dependency] private TagSystem _tags = null!;
+    [Dependency] private PullingSystem _pulling = null!;
+
+    private static readonly ProtoId<TagPrototype> WallTag = "Wall";
 
     protected EntityQuery<CEZPhysicsComponent> ZPhysicsQuery;
 
@@ -64,6 +71,7 @@ public abstract partial class CESharedZLevelsSystem : EntitySystem
 
         _config.OnValueChanged(CCVars.ZLevelsPhysicsClientSimulation, i => _clientSimulation = i, true);
 
+        InitializeBuckle();
         InitializeActivation();
         InitializeCacheHooks();
         InitializeMovement();

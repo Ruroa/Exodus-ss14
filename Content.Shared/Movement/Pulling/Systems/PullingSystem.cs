@@ -472,6 +472,85 @@ public sealed class PullingSystem : EntitySystem
         return TogglePull((puller.Pulling.Value, pullable), pullerUid);
     }
 
+    /// <summary>
+    /// Temporarily removes the physics joint without ending the logical pull relationship.
+    /// Used while both entities are transferred between maps.
+    /// </summary>
+    public bool TryDetachPullJointForTransfer(EntityUid pullerUid, EntityUid pullableUid,
+        PullerComponent? pullerComp = null,
+        PullableComponent? pullableComp = null)
+    {
+        if (!ResolveActivePullRelationship(pullerUid, pullableUid, ref pullerComp, ref pullableComp))
+            return false;
+
+        if (_timing.ApplyingState || pullableComp!.PullJointId is not { } jointId)
+            return true;
+
+        pullableComp.PullJointId = null;
+        _joints.RemoveJoint(pullableUid, jointId);
+        _joints.RemoveJoint(pullerUid, jointId);
+        Dirty(pullableUid, pullableComp);
+        return true;
+    }
+
+    /// <summary>
+    /// Recreates a pull joint after a coordinated map transfer.
+    /// </summary>
+    public bool TryRefreshPullJointForTransfer(EntityUid pullerUid, EntityUid pullableUid,
+        PullerComponent? pullerComp = null,
+        PullableComponent? pullableComp = null)
+    {
+        if (!ResolveActivePullRelationship(pullerUid, pullableUid, ref pullerComp, ref pullableComp))
+            return false;
+
+        if (Transform(pullerUid).MapID == MapId.Nullspace || Transform(pullerUid).MapID != Transform(pullableUid).MapID)
+            return false;
+
+        var jointId = $"pull-joint-{GetNetEntity(pullableUid)}";
+        if (!_timing.ApplyingState)
+        {
+            if (pullableComp!.PullJointId is { } oldJointId)
+            {
+                pullableComp.PullJointId = null;
+                _joints.RemoveJoint(pullableUid, oldJointId);
+                _joints.RemoveJoint(pullerUid, oldJointId);
+            }
+
+            if (!TryComp(pullerUid, out PhysicsComponent? pullerPhysics) ||
+                !TryComp(pullableUid, out PhysicsComponent? pullablePhysics))
+                return false;
+
+            pullableComp.PullJointId = jointId;
+            var joint = _joints.CreateDistanceJoint(pullableUid, pullerUid,
+                pullablePhysics.LocalCenter, pullerPhysics.LocalCenter, id: jointId);
+            joint.CollideConnected = false;
+            joint.MaxLength = joint.Length + 0.15f;
+            joint.MinLength = 0f;
+            joint.Stiffness = 0f;
+            _physics.SetFixedRotation(pullableUid, pullableComp.FixedRotationOnPull, body: pullablePhysics);
+            EnsureComp<ActivePullerComponent>(pullerUid);
+        }
+        else
+        {
+            pullableComp!.PullJointId = jointId;
+        }
+
+        Dirty(pullerUid, pullerComp!);
+        Dirty(pullableUid, pullableComp!);
+        return true;
+    }
+
+    private bool ResolveActivePullRelationship(EntityUid pullerUid,
+        EntityUid pullableUid,
+        ref PullerComponent? pullerComp,
+        ref PullableComponent? pullableComp)
+    {
+        return Resolve(pullerUid, ref pullerComp, false) &&
+               Resolve(pullableUid, ref pullableComp, false) &&
+               pullerComp.Pulling == pullableUid &&
+               pullableComp.Puller == pullerUid;
+    }
+
     public bool TryStartPull(EntityUid pullerUid, EntityUid pullableUid,
         PullerComponent? pullerComp = null, PullableComponent? pullableComp = null)
     {

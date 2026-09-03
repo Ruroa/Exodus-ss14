@@ -37,4 +37,11 @@ public sealed partial class CEZLevelHighGroundComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public bool Corner;
+
+    /// <summary>
+    /// This surface supports entities standing on it from the level above, but is ignored on its own level.
+    /// Useful for wall tops and similar full-height structures.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool SupportOnlyFromAbove;
 }

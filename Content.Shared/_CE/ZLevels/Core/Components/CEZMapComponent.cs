@@ -14,7 +14,7 @@ namespace Content.Shared._CE.ZLevels.Core.Components;
 public sealed partial class CEZMapComponent : Component
 {
     [ViewVariables, AutoNetworkedField]
-    public EntityUid NetworkUid;
+    public EntityUid NetworkUid = EntityUid.Invalid;
 
     [ViewVariables, AutoNetworkedField]
     public EntityUid? MapAbove;

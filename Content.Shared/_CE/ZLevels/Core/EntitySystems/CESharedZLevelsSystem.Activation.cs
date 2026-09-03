@@ -25,22 +25,13 @@ public abstract partial class CESharedZLevelsSystem
         SubscribeLocalEvent<CEZPhysicsComponent, PhysicsBodyTypeChangedEvent>(OnPhysicsBodyTypeChanged);
 
         SubscribeLocalEvent<CEZPhysicsComponent, EntParentChangedMessage>(OnParentChanged);
+        SubscribeLocalEvent<CEZPhysicsComponent, MapUidChangedEvent>(OnMapChanged);
     }
 
     private void OnMapInit(Entity<CEZPhysicsComponent> entity, ref MapInitEvent args)
     {
+        SynchronizeZState(entity);
         RefreshBody(entity);
-
-        var mapUid = Transform(entity).MapUid;
-
-        if (!_zMapQuery.TryComp(mapUid, out var zLevel))
-            return;
-
-        if (entity.Comp.CurrentZLevel == zLevel.Depth)
-            return;
-
-        entity.Comp.CurrentZLevel = zLevel.Depth;
-        DirtyField(entity, entity.Comp, nameof(CEZPhysicsComponent.CurrentZLevel));
     }
 
     private void OnShutdown(Entity<CEZPhysicsComponent> entity, ref ComponentShutdown args)
@@ -60,8 +51,49 @@ public abstract partial class CESharedZLevelsSystem
 
     private void OnParentChanged(Entity<CEZPhysicsComponent> entity, ref EntParentChangedMessage args)
     {
-        RefreshBody(entity);
         SnapOutOfTransitMap(entity);
+        SynchronizeZState(entity);
+        RefreshBody(entity);
+    }
+
+    private void OnMapChanged(Entity<CEZPhysicsComponent> entity, ref MapUidChangedEvent args)
+    {
+        SynchronizeZState(entity);
+        RefreshBody(entity);
+    }
+
+    private void SynchronizeZState(Entity<CEZPhysicsComponent> entity)
+    {
+        var mapUid = Transform(entity).MapUid;
+        if (_zMapQuery.TryComp(mapUid, out var zLevel))
+        {
+            if (entity.Comp.CurrentZLevel == zLevel.Depth)
+                return;
+
+            entity.Comp.CurrentZLevel = zLevel.Depth;
+            DirtyField(entity, entity.Comp, nameof(CEZPhysicsComponent.CurrentZLevel));
+            return;
+        }
+
+        // Transit maps represent the gap between two real levels. Keep the last real depth
+        // until the transfer completes so prediction does not briefly snap to level zero.
+        if (TryComp<CEZTransitMapComponent>(mapUid, out _))
+            return;
+
+        var dirty = entity.Comp.CurrentZLevel != 0 ||
+                    entity.Comp.LocalPosition != 0f ||
+                    entity.Comp.Velocity != 0f;
+        entity.Comp.CurrentZLevel = 0;
+        entity.Comp.LocalPosition = 0f;
+        entity.Comp.Velocity = 0f;
+        entity.Comp.CachedTile = null;
+        entity.Comp.CachedGroundHeight = 0f;
+        entity.Comp.CachedStickyGround = false;
+
+        if (dirty)
+            Dirty(entity);
+
+        SleepBody((entity.Owner, entity.Comp));
     }
 
     /// <summary>

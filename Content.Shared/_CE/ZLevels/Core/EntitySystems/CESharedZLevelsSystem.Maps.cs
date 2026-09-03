@@ -23,24 +23,70 @@ public abstract partial class CESharedZLevelsSystem
     public bool TryGetMapNetwork(EntityUid mapUid, out Entity<CEZMapNetworkComponent> zLevel)
     {
         zLevel = default;
-        if (!_zMapQuery.TryComp(mapUid, out var zMap))
-            return false;
-
-        var networkUid = zMap.NetworkUid;
-        if (TerminatingOrDeleted(networkUid))
+        if (_zMapQuery.TryComp(mapUid, out var zMap) &&
+            zMap.NetworkUid.IsValid() &&
+            !TerminatingOrDeleted(zMap.NetworkUid) &&
+            _zNetworkQuery.TryComp(zMap.NetworkUid, out var cachedNetwork))
         {
-            Log.Warning($"Trying access to terminated z-network, map: {mapUid}, outdated network uid: {networkUid}");
-            return false;
+            zLevel = (zMap.NetworkUid, cachedNetwork);
+            return true;
         }
 
-        if (!_zNetworkQuery.TryComp(networkUid, out var zNetworkComponent))
+        // Recover from stale/missing map-side state using the authoritative network index.
+        var query = EntityQueryEnumerator<CEZMapNetworkComponent>();
+        while (query.MoveNext(out var networkUid, out var network))
         {
-            Log.Warning($"Trying access to z-network without component??? WHY?! map: {mapUid}, network uid: {networkUid}");
-            return false;
+            if (!network.ZLevelByEntity.ContainsKey(mapUid))
+                continue;
+
+            zLevel = (networkUid, network);
+            return true;
         }
 
-        zLevel = (networkUid, zNetworkComponent);
-        return true;
+        return false;
+    }
+
+    [PublicAPI]
+    public bool IsMapInNetwork(Entity<CEZMapNetworkComponent> network, EntityUid mapUid) =>
+        network.Comp.ZLevelByEntity.ContainsKey(mapUid);
+
+    [PublicAPI]
+    public bool IsSameZNetwork(MapId mapId, MapId otherMapId) =>
+        mapId == otherMapId ||
+        _map.TryGetMap(mapId, out var mapUid) &&
+        _map.TryGetMap(otherMapId, out var otherMapUid) &&
+        IsSameZNetwork(mapUid.Value, otherMapUid.Value);
+
+    [PublicAPI]
+    public bool IsSameZNetwork(EntityUid? mapUid, EntityUid otherMapUid) =>
+        mapUid is { } map &&
+        (map == otherMapUid ||
+         TryGetMapNetwork(otherMapUid, out var network) && IsMapInNetwork(network, map));
+
+    [PublicAPI]
+    public List<EntityUid> GetAllNetworkMaps(EntityUid mapUid)
+    {
+        var maps = new List<EntityUid> { mapUid };
+        if (!TryGetMapNetwork(mapUid, out var network) ||
+            !TryGetDepthBounds(network, out var minDepth, out var maxDepth))
+            return maps;
+
+        for (var depth = minDepth; depth <= maxDepth; depth++)
+        {
+            if (TryGetMapAtDepth(network, depth, out var map) && map != mapUid)
+                maps.Add(map);
+        }
+
+        return maps;
+    }
+
+    [PublicAPI]
+    public HashSet<MapId> GetAllNetworkMapIds(MapId mapId)
+    {
+        var ids = new HashSet<MapId> { mapId };
+        foreach (var map in GetAllNetworkMaps(_map.GetMap(mapId)))
+            ids.Add(_transform.GetMapId(map));
+        return ids;
     }
 
     [PublicAPI]
@@ -72,6 +118,34 @@ public abstract partial class CESharedZLevelsSystem
     [PublicAPI]
     public bool TryMapDown(Entity<CEZMapComponent?> inputMapUid, out Entity<CEZMapComponent> belowMapUid) =>
         TryMapOffset(inputMapUid, -1, out belowMapUid);
+
+    [PublicAPI]
+    public bool TryGetMapCoordinates(EntityUid map, Vector2 worldPosition, out MapCoordinates coordinates)
+    {
+        coordinates = default;
+        if (!_mapQuery.TryComp(map, out var mapComp))
+            return false;
+
+        coordinates = new MapCoordinates(worldPosition, mapComp.MapId);
+        return true;
+    }
+
+    [PublicAPI]
+    public bool TryProjectToZMap(
+        Entity<CEZMapComponent?> inputMap,
+        int offset,
+        Vector2 worldPosition,
+        out MapCoordinates coordinates,
+        out Entity<CEZMapComponent> outputMap)
+    {
+        coordinates = default;
+        outputMap = default;
+        if (!TryMapOffset(inputMap, offset, out outputMap, out var mapComp))
+            return false;
+
+        coordinates = new MapCoordinates(worldPosition, mapComp.MapId);
+        return true;
+    }
 
     /// <summary>
     /// Returns a list of all maps above the specified map. The closest map at the top is returned first.
@@ -150,6 +224,45 @@ public abstract partial class CESharedZLevelsSystem
         return result;
     }
 
+    [PublicAPI]
+    public bool TryGetDepthBounds(Entity<CEZMapNetworkComponent> network, out int minDepth, out int maxDepth)
+    {
+        minDepth = int.MaxValue;
+        maxDepth = int.MinValue;
+        foreach (var (depth, map) in network.Comp.ZLevels)
+        {
+            if (!map.HasValue)
+                continue;
+
+            minDepth = Math.Min(minDepth, depth);
+            maxDepth = Math.Max(maxDepth, depth);
+        }
+
+        return minDepth != int.MaxValue;
+    }
+
+    [PublicAPI]
+    public bool TryGetMapAtDepth(Entity<CEZMapNetworkComponent> network, int depth, out EntityUid map)
+    {
+        map = EntityUid.Invalid;
+        if (!network.Comp.ZLevels.TryGetValue(depth, out var mapUid) || mapUid is not { } resolved)
+            return false;
+
+        map = resolved;
+        return true;
+    }
+
+    [PublicAPI]
+    public bool TryGetMapAtDepth(
+        Entity<CEZMapNetworkComponent> network,
+        int depth,
+        out EntityUid map,
+        [NotNullWhen(true)] out MapComponent? mapComp)
+    {
+        mapComp = null;
+        return TryGetMapAtDepth(network, depth, out map) && _mapQuery.TryComp(map, out mapComp);
+    }
+
     private Entity<CEZMapComponent>? MapOffset(Entity<CEZMapComponent?> entity, int offset)
     {
         // Transit map fuckery! Woo!
@@ -184,14 +297,17 @@ public abstract partial class CESharedZLevelsSystem
         if (target is not null && _zMapQuery.TryComp(target.Value, out var component))
             return (target.Value, component);
 
-        if (!_zNetworkQuery.TryComp(entity.Comp.NetworkUid, out var network))
+        if (_zNetworkQuery.TryComp(entity.Comp.NetworkUid, out var network) &&
+            network.ZLevels.TryGetValue(entity.Comp.Depth + offset, out var targetId) &&
+            _zMapQuery.TryComp(targetId, out var comp))
+            return (targetId.Value, comp);
+
+        if (!TryGetMapNetwork(entity.Owner, out var recoveredNetwork) ||
+            !recoveredNetwork.Comp.ZLevelByEntity.TryGetValue(entity.Owner, out var recoveredDepth) ||
+            !recoveredNetwork.Comp.ZLevels.TryGetValue(recoveredDepth + offset, out var recoveredTarget) ||
+            !_zMapQuery.TryComp(recoveredTarget, out var recoveredComp))
             return null;
 
-        if (!network.ZLevels.TryGetValue(entity.Comp.Depth + offset, out var targetId))
-            return null;
-
-        return _zMapQuery.TryComp(targetId, out var comp)
-            ? (targetId.Value, comp)
-            : null;
+        return (recoveredTarget.Value, recoveredComp);
     }
 }

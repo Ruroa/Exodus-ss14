@@ -18,6 +18,7 @@ public abstract partial class CESharedZLevelsSystem
         base.Update(frameTime);
 
         UpdateCalls = 0;
+        FlushDeferredPullJointRefreshes();
 
         if (_net.IsClient && !_clientSimulation)
             return;
