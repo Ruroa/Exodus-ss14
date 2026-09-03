@@ -49,6 +49,23 @@ public abstract partial class CESharedZLevelsSystem
 
         entity.Comp.LookUp = !entity.Comp.LookUp;
         DirtyField(entity, entity.Comp, nameof(CEZLevelViewerComponent.LookUp));
+
+        if (entity.Comp.LookUp)
+        {
+            var enabled = new CEZLevelLookUpEnabledEvent();
+            RaiseLocalEvent(entity, ref enabled);
+        }
+    }
+
+    [PublicAPI]
+    public bool TryDisableLookUp(EntityUid uid)
+    {
+        if (!TryComp<CEZLevelViewerComponent>(uid, out var viewer) || !viewer.LookUp)
+            return false;
+
+        viewer.LookUp = false;
+        DirtyField(uid, viewer, nameof(CEZLevelViewerComponent.LookUp));
+        return true;
     }
 
     public bool HasOpaqueAbove(EntityUid ent, Entity<CEZMapComponent?>? currentMapUid = null)
@@ -106,11 +123,11 @@ public abstract partial class CESharedZLevelsSystem
             return false;
 
         var openingMap = offset < 0 ? sourceMap : targetMap;
-        if (!_gridQuery.TryComp(openingMap, out var grid))
+        if (!_mapManager.TryFindGridAt(openingMap, from, out var gridUid, out var grid))
             return false;
 
         var sourceTile = preferOpeningAwayFromSource
-            ? _map.WorldToTile(openingMap, grid, from)
+            ? _map.WorldToTile(gridUid, grid, from)
             : default;
 
         var fallbackOpening = Vector2.Zero;
@@ -123,8 +140,8 @@ public abstract partial class CESharedZLevelsSystem
         var maxSourceDistanceSquared = maxSourceDistanceFromOpeningCenter * maxSourceDistanceFromOpeningCenter;
         var selectedOpening = Vector2.Zero;
 
-        var localFrom = _map.WorldToLocal(openingMap, grid, from) / grid.TileSize;
-        var localTo = _map.WorldToLocal(openingMap, grid, to) / grid.TileSize;
+        var localFrom = _map.WorldToLocal(gridUid, grid, from) / grid.TileSize;
+        var localTo = _map.WorldToLocal(gridUid, grid, to) / grid.TileSize;
 
         var localDelta = localTo - localFrom;
 
@@ -181,10 +198,10 @@ public abstract partial class CESharedZLevelsSystem
 
         bool TryUseOpeningTile(Vector2i tile)
         {
-            if (_map.TryGetTileRef(openingMap, grid, tile, out var tileRef) && !CEZLevelOpeningCache.IsOpeningTile(tileRef.Tile, TilDefMan))
+            if (_map.TryGetTileRef(gridUid, grid, tile, out var tileRef) && !CEZLevelOpeningCache.IsOpeningTile(tileRef.Tile, TilDefMan))
                 return false;
 
-            var openingCenter = _map.ToCenterCoordinates(openingMap, tile, grid).Position;
+            var openingCenter = _map.ToCenterCoordinates(gridUid, tile, grid).Position;
             if (Vector2.DistanceSquared(from, openingCenter) > maxSourceDistanceSquared)
                 return false;
 

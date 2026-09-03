@@ -96,12 +96,18 @@ public sealed partial class ScalingViewport
     private ShaderInstance? _transitBlitShader;
     private ShaderInstance? _cloudShader;
 
-    private void RenderZLevels(IRenderHandle renderHandle, IClydeViewport viewport)
+    private bool RenderZLevelPasses(IRenderHandle renderHandle, IClydeViewport viewport)
     {
         if (_eye is null)
-            return;
+            return false;
 
         _fallbackEye = _eye;
+        var originalEye = _eye;
+        var originalViewportEye = viewport.Eye;
+        var originalClearColor = viewport.ClearColor;
+
+        try
+        {
 
         // Cache frequently accessed components/systems
         _xformQuery ??= _entityManager.GetEntityQuery<TransformComponent>();
@@ -112,16 +118,16 @@ public sealed partial class ScalingViewport
         _mapSystem ??= _entityManager.System<SharedMapSystem>();
 
         if (_player.LocalEntity is null)
-            return;
+            return false;
 
         if (!_entityManager.TryGetComponent<CEZLevelViewerComponent>(_player.LocalEntity.Value, out var zLevelViewer))
-            return;
+            return false;
 
         if (!_xformQuery.Value.TryComp(_player.LocalEntity, out var playerXform))
-            return;
+            return false;
 
         if (playerXform.MapUid is null)
-            return;
+            return false;
 
         var playerMap = playerXform.MapUid.Value;
 
@@ -334,9 +340,14 @@ public sealed partial class ScalingViewport
                 DrawCloudDeck(renderHandle, viewport, cloudAbove.CloudColor, coverage);
         }
 
-        // Restore the Eye
-        Eye = _fallbackEye;
-        viewport.Eye = Eye;
+        return true;
+        }
+        finally
+        {
+            Eye = originalEye;
+            viewport.Eye = originalViewportEye ?? originalEye;
+            viewport.ClearColor = originalClearColor;
+        }
     }
 
     private void RenderTransitOverhead(IRenderHandle renderHandle,

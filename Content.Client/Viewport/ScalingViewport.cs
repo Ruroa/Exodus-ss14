@@ -40,6 +40,11 @@ namespace Content.Client.Viewport
         public int CurrentRenderScale => _curRenderScale;
 
         /// <summary>
+        /// Enables the multi-Z compositor for this viewport. Secondary cameras opt out by default.
+        /// </summary>
+        public bool RenderZLevels { get; set; }
+
+        /// <summary>
         ///     The eye to render.
         /// </summary>
         public IEye? Eye
@@ -151,9 +156,8 @@ namespace Content.Client.Viewport
             DebugTools.AssertNotNull(_viewport);
             var viewport = _viewport!;
 
-            RenderZLevels(handle, viewport); // CrystallEdge Process multi-Z rendering
-
-            //viewport.Render();
+            if (!RenderZLevels || !RenderZLevelPasses(handle, viewport))
+                viewport.Render();
 
             if (_queuedScreenshots.Count != 0)
             {
@@ -271,6 +275,8 @@ namespace Content.Client.Viewport
         {
             _viewport?.Dispose();
             _viewport = null;
+            _transitViewport?.Dispose();
+            _transitViewport = null;
         }
 
         public MapCoordinates ScreenToMap(Vector2 coords)
@@ -283,7 +289,16 @@ namespace Content.Client.Viewport
             Matrix3x2.Invert(GetLocalToScreenMatrix(), out var matrix);
             coords = Vector2.Transform(coords, matrix);
 
-            return _viewport!.LocalToWorld(coords);
+            var renderedEye = _viewport!.Eye;
+            _viewport.Eye = GetInputEye(_eye, renderedEye);
+            try
+            {
+                return _viewport.LocalToWorld(coords);
+            }
+            finally
+            {
+                _viewport.Eye = renderedEye;
+            }
         }
 
         /// <inheritdoc/>
@@ -297,10 +312,23 @@ namespace Content.Client.Viewport
             Matrix3x2.Invert(GetLocalToScreenMatrix(), out var matrix);
             coords = Vector2.Transform(coords, matrix);
 
-            var ev = new PixelToMapEvent(coords, this, _viewport!);
-            _entityManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
+            var renderedEye = _viewport!.Eye;
+            _viewport.Eye = GetInputEye(_eye, renderedEye);
+            try
+            {
+                var ev = new PixelToMapEvent(coords, this, _viewport);
+                _entityManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
+                return _viewport.LocalToWorld(ev.VisiblePosition);
+            }
+            finally
+            {
+                _viewport.Eye = renderedEye;
+            }
+        }
 
-            return _viewport!.LocalToWorld(ev.VisiblePosition);
+        internal static IEye? GetInputEye(IEye? controlEye, IEye? renderedEye)
+        {
+            return renderedEye is ZEye ? controlEye : renderedEye ?? controlEye;
         }
 
         public Vector2 WorldToScreen(Vector2 map)
