@@ -51,8 +51,6 @@ namespace Content.Shared.Movement.Systems
                 .Bind(ContentKeyFunctions.ShuttleRotateLeft, new ShuttleInputCmdHandler(this, ShuttleButtons.RotateLeft))
                 .Bind(ContentKeyFunctions.ShuttleRotateRight, new ShuttleInputCmdHandler(this, ShuttleButtons.RotateRight))
                 .Bind(ContentKeyFunctions.ShuttleBrake, new ShuttleInputCmdHandler(this, ShuttleButtons.Brake))
-                .Bind(ContentKeyFunctions.ShuttleAscend, new ShuttleInputCmdHandler(this, ShuttleButtons.AscendZ))
-                .Bind(ContentKeyFunctions.ShuttleDescend, new ShuttleInputCmdHandler(this, ShuttleButtons.DescendZ))
                 .Register<SharedMoverController>();
 
             SubscribeLocalEvent<InputMoverComponent, ComponentInit>(OnInputInit);
@@ -272,15 +270,15 @@ namespace Content.Shared.Movement.Systems
             var mapId = args.Transform.MapUid;
 
             // If we change maps then reset eye rotation entirely.
-            //if (oldMapId != mapId) //CrystallEdge: No, we dont! Our zLevels is different maps, and we dont wanna reset rotation each time when we move through zLevels
-            //{
-            //    entity.Comp.RelativeEntity = relative;
-            //    entity.Comp.TargetRelativeRotation = Angle.Zero;
-            //    entity.Comp.RelativeRotation = Angle.Zero;
-            //    entity.Comp.LerpTarget = TimeSpan.Zero;
-            //    Dirty(entity.Owner, entity.Comp);
-            //    return;
-            //}
+            if (oldMapId != mapId)
+            {
+                entity.Comp.RelativeEntity = relative;
+                entity.Comp.TargetRelativeRotation = Angle.Zero;
+                entity.Comp.RelativeRotation = Angle.Zero;
+                entity.Comp.LerpTarget = TimeSpan.Zero;
+                Dirty(entity.Owner, entity.Comp);
+                return;
+            }
 
             // If we go on a grid and back off then just reset the accumulator.
             if (relative == entity.Comp.RelativeEntity)
@@ -632,7 +630,7 @@ namespace Content.Shared.Movement.Systems
     }
 
     [Flags]
-    public enum ShuttleButtons : ushort // Mono: widened for the z-level vertical controls
+    public enum ShuttleButtons : byte
     {
         None = 0,
         StrafeUp = 1 << 0,
@@ -642,9 +640,6 @@ namespace Content.Shared.Movement.Systems
         RotateLeft = 1 << 4,
         RotateRight = 1 << 5,
         Brake = 1 << 6,
-        // Mono: z-level vertical flight
-        AscendZ = 1 << 7,
-        DescendZ = 1 << 8,
     }
 
 }

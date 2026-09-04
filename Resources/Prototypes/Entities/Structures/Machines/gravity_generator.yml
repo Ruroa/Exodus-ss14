@@ -59,7 +59,6 @@
   - type: GravityGenerator
     lightRadiusMin: 0.75
     lightRadiusMax: 2.5
-    maxHandledMass: 250
     spriteMap:
       broken: "broken"
       unpowered: "off"
@@ -142,6 +141,5 @@
   - type: GravityGenerator
     lightRadiusMin: 0.75
     lightRadiusMax: 2.5
-    maxHandledMass: 50
   - type: StaticPrice
     price: 300 # Frontier 2000<300

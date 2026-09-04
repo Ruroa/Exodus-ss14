@@ -19,7 +19,7 @@ namespace Content.Client.Viewport
     /// <summary>
     ///     Viewport control that has a fixed viewport size and scales it appropriately.
     /// </summary>
-    public sealed partial class ScalingViewport : Control, IViewportControl
+    public sealed class ScalingViewport : Control, IViewportControl
     {
         [Dependency] private readonly IClyde _clyde = default!;
         [Dependency] private readonly IEntityManager _entityManager = default!;
@@ -38,11 +38,6 @@ namespace Content.Client.Viewport
         private readonly List<CopyPixelsDelegate<Rgba32>> _queuedScreenshots = new();
 
         public int CurrentRenderScale => _curRenderScale;
-
-        /// <summary>
-        /// Enables the multi-Z compositor for this viewport. Secondary cameras opt out by default.
-        /// </summary>
-        public bool RenderZLevels { get; set; }
 
         /// <summary>
         ///     The eye to render.
@@ -154,16 +149,14 @@ namespace Content.Client.Viewport
             EnsureViewportCreated();
 
             DebugTools.AssertNotNull(_viewport);
-            var viewport = _viewport!;
 
-            if (!RenderZLevels || !RenderZLevelPasses(handle, viewport))
-                viewport.Render();
+            _viewport!.Render();
 
             if (_queuedScreenshots.Count != 0)
             {
                 var callbacks = _queuedScreenshots.ToArray();
 
-                viewport.RenderTarget.CopyPixelsToMemory<Rgba32>(image =>
+                _viewport.RenderTarget.CopyPixelsToMemory<Rgba32>(image =>
                 {
                     foreach (var callback in callbacks)
                     {
@@ -176,9 +169,9 @@ namespace Content.Client.Viewport
 
             var drawBox = GetDrawBox();
             var drawBoxGlobal = drawBox.Translated(GlobalPixelPosition);
-            viewport.RenderScreenOverlaysBelow(handle, this, drawBoxGlobal);
-            handle.DrawingHandleScreen.DrawTextureRect(viewport.RenderTarget.Texture, drawBox);
-            viewport.RenderScreenOverlaysAbove(handle, this, drawBoxGlobal);
+            _viewport.RenderScreenOverlaysBelow(handle, this, drawBoxGlobal);
+            handle.DrawingHandleScreen.DrawTextureRect(_viewport.RenderTarget.Texture, drawBox);
+            _viewport.RenderScreenOverlaysAbove(handle, this, drawBoxGlobal);
         }
 
         public void Screenshot(CopyPixelsDelegate<Rgba32> callback)
@@ -275,8 +268,6 @@ namespace Content.Client.Viewport
         {
             _viewport?.Dispose();
             _viewport = null;
-            _transitViewport?.Dispose();
-            _transitViewport = null;
         }
 
         public MapCoordinates ScreenToMap(Vector2 coords)
@@ -289,16 +280,7 @@ namespace Content.Client.Viewport
             Matrix3x2.Invert(GetLocalToScreenMatrix(), out var matrix);
             coords = Vector2.Transform(coords, matrix);
 
-            var renderedEye = _viewport!.Eye;
-            _viewport.Eye = GetInputEye(_eye, renderedEye);
-            try
-            {
-                return _viewport.LocalToWorld(coords);
-            }
-            finally
-            {
-                _viewport.Eye = renderedEye;
-            }
+            return _viewport!.LocalToWorld(coords);
         }
 
         /// <inheritdoc/>
@@ -312,23 +294,10 @@ namespace Content.Client.Viewport
             Matrix3x2.Invert(GetLocalToScreenMatrix(), out var matrix);
             coords = Vector2.Transform(coords, matrix);
 
-            var renderedEye = _viewport!.Eye;
-            _viewport.Eye = GetInputEye(_eye, renderedEye);
-            try
-            {
-                var ev = new PixelToMapEvent(coords, this, _viewport);
-                _entityManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
-                return _viewport.LocalToWorld(ev.VisiblePosition);
-            }
-            finally
-            {
-                _viewport.Eye = renderedEye;
-            }
-        }
+            var ev = new PixelToMapEvent(coords, this, _viewport!);
+            _entityManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
 
-        internal static IEye? GetInputEye(IEye? controlEye, IEye? renderedEye)
-        {
-            return renderedEye is ZEye ? controlEye : renderedEye ?? controlEye;
+            return _viewport!.LocalToWorld(ev.VisiblePosition);
         }
 
         public Vector2 WorldToScreen(Vector2 map)

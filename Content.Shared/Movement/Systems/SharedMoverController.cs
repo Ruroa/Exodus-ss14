@@ -261,13 +261,9 @@ public abstract partial class SharedMoverController : VirtualController
         }
         else
         {
-            var virtualGround = new IsVirtualGroundForMovementEvent();
-            RaiseLocalEvent(uid, ref virtualGround);
-
             if (MapGridQuery.TryComp(xform.GridUid, out var gridComp)
                 && _mapSystem.TryGetTileRef(xform.GridUid.Value, gridComp, xform.Coordinates, out var tile)
-                && physicsComponent.BodyStatus == BodyStatus.OnGround
-                && !(tile.Tile.IsEmpty && virtualGround.Grounded))
+                && physicsComponent.BodyStatus == BodyStatus.OnGround)
                 tileDef = (ContentTileDefinition)_tileDefinitionManager[tile.Tile.TypeId];
 
             var walkSpeed = moveSpeedComponent?.CurrentWalkSpeed ?? MovementSpeedModifierComponent.DefaultBaseWalkSpeed;

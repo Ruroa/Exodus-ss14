@@ -3,7 +3,6 @@ using System.Numerics;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.Administration.Logs;
-using Content.Shared._CE.ZLevels.Core.EntitySystems;
 using Content.Shared.Audio;
 using Content.Shared.Buckle.Components; // Frontier: firing when buckled in space
 using Content.Shared.CombatMode;
@@ -67,7 +66,6 @@ public abstract partial class SharedGunSystem : EntitySystem
     [Dependency] protected readonly ThrowingSystem ThrowingSystem = default!;
     [Dependency] private   readonly UseDelaySystem _useDelay = default!;
     [Dependency] private readonly EntityWhitelistSystem _whitelistSystem = default!;
-    [Dependency] private readonly CEZLevelShootingSystem _zLevelShooting = default!;
 
     private const float InteractNextFire = 0.3f;
     private const double SafetyNextFire = 0.5;
@@ -329,19 +327,6 @@ public abstract partial class SharedGunSystem : EntitySystem
         }
 
         var fromCoordinates = Transform(user).Coordinates;
-        if (!_zLevelShooting.TryAdjustShotCoordinates(
-                user,
-                fromCoordinates,
-                toCoordinates.Value,
-                out fromCoordinates,
-                out var adjustedToCoordinates))
-        {
-            gun.NextFire = lastFire;
-            DirtyField(gunUid, gun, nameof(GunComponent.NextFire));
-            return;
-        }
-
-        toCoordinates = adjustedToCoordinates;
         // Remove ammo
         var ev = new TakeAmmoEvent(shots, new List<(EntityUid? Entity, IShootable Shootable)>(), fromCoordinates, user, true); // Frontier: add intent to fire
 

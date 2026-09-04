@@ -14,7 +14,6 @@
   heatCapacity: 10000
   weather: true
   indestructible: true
-  iconSmoothSprite: /Textures/_CE/Tiles/Edges/dirt.rsi
 
 # Desert
 - type: tile
@@ -59,25 +58,23 @@
 - type: tile
   id: FloorPlanetGrass
   name: tiles-grass-planet-floor
-  sprite: /Textures/_CE/Tiles/Grass/grass.png
-  variants: 6
+  sprite: /Textures/Tiles/Planet/Grass/grass.png
+  variants: 4
   placementVariants:
-  - 1.0
-  - 1.0
   - 1.0
   - 1.0
   - 1.0
   - 1.0
   edgeSpritePriority: 1
   edgeSprites:
-    SouthEast: /Textures/_CE/Tiles/Grass/single_edge_SE.png
-    NorthEast: /Textures/_CE/Tiles/Grass/single_edge_NE.png
-    NorthWest: /Textures/_CE/Tiles/Grass/single_edge_NW.png
-    SouthWest: /Textures/_CE/Tiles/Grass/single_edge_SW.png
-    South: /Textures/_CE/Tiles/Grass/double_edge_S.png
-    East: /Textures/_CE/Tiles/Grass/double_edge_E.png
-    North: /Textures/_CE/Tiles/Grass/double_edge_N.png
-    West: /Textures/_CE/Tiles/Grass/double_edge_W.png
+    SouthEast: /Textures/Tiles/Planet/Grass/single_edge.png
+    NorthEast: /Textures/Tiles/Planet/Grass/single_edge.png
+    NorthWest: /Textures/Tiles/Planet/Grass/single_edge.png
+    SouthWest: /Textures/Tiles/Planet/Grass/single_edge.png
+    South: /Textures/Tiles/Planet/Grass/double_edge.png
+    East: /Textures/Tiles/Planet/Grass/double_edge.png
+    North: /Textures/Tiles/Planet/Grass/double_edge.png
+    West: /Textures/Tiles/Planet/Grass/double_edge.png
   baseTurf: FloorPlanetDirt
   isSubfloor: true
   footstepSounds:
@@ -86,7 +83,6 @@
   heatCapacity: 10000
   weather: true
   indestructible: true
-  iconSmoothSprite: /Textures/_CE/Tiles/Edges/grass.rsi
 
 # Lava
 - type: tile

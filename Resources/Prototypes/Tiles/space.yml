@@ -7,5 +7,3 @@
   sturdy: false
   thermalConductivity: 0.4
   heatCapacity: 700000
-  transparent: true
-  mobFriction: 1

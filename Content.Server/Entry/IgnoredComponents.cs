@@ -21,7 +21,6 @@ namespace Content.Server.Entry
             "HolidayRsiSwap",
             "OptionsVisualizer",
             "MultipartMachineGhost",
-            "CEIconSmooth",
             "BlueprintLatheClientState" // Frontier
         };
     }

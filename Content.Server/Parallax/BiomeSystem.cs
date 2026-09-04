@@ -92,7 +92,6 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
         SubscribeLocalEvent<BiomeComponent, MapInitEvent>(OnBiomeMapInit);
         SubscribeLocalEvent<FTLStartedEvent>(OnFTLStarted);
         SubscribeLocalEvent<ShuttleFlattenEvent>(OnShuttleFlatten);
-        SubscribeLocalEvent<EntityTerminatingEvent>(OnEntityTerminating);
         Subs.CVar(_configManager, CVars.NetMaxUpdateRange, SetLoadRange, true);
         InitializeCommands();
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(ProtoReload);
@@ -266,37 +265,6 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
         var preloadArea = new Vector2(32f, 32f);
         var targetArea = new Box2(targetMap.Position - preloadArea, targetMap.Position + preloadArea);
         Preload(targetMapUid, biome, targetArea);
-    }
-
-    private void OnEntityTerminating(ref EntityTerminatingEvent ev)
-    {
-        var uid = ev.Entity.Owner;
-
-        if (!_xformQuery.TryGetComponent(uid, out var xform) ||
-            xform.GridUid is not { } gridUid ||
-            !_biomeQuery.TryGetComponent(gridUid, out var biome) ||
-            !TryComp<MapGridComponent>(gridUid, out var grid))
-        {
-            return;
-        }
-
-        var tile = _mapSystem.LocalToTile(gridUid, grid, xform.Coordinates);
-        var chunk = SharedMapSystem.GetChunkIndices(tile, ChunkSize) * ChunkSize;
-
-        if (biome.LoadedEntities.TryGetValue(chunk, out var loaded) && loaded.Remove(uid))
-        {
-            biome.ModifiedTiles.GetOrNew(chunk).Add(tile);
-            return;
-        }
-
-        foreach (var (chunkOrigin, entities) in biome.LoadedEntities)
-        {
-            if (!entities.Remove(uid, out var storedTile))
-                continue;
-
-            biome.ModifiedTiles.GetOrNew(chunkOrigin).Add(storedTile);
-            return;
-        }
     }
 
     private void OnShuttleFlatten(ref ShuttleFlattenEvent ev)
@@ -958,10 +926,7 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
         // and also if the map is enormous will make stuff like physics broadphase much faster
         var xformQuery = GetEntityQuery<TransformComponent>();
 
-        var loadedEntities = component.LoadedEntities[chunk];
-        component.LoadedEntities.Remove(chunk);
-
-        foreach (var (ent, tile) in loadedEntities)
+        foreach (var (ent, tile) in component.LoadedEntities[chunk])
         {
             if (Deleted(ent) || !xformQuery.TryGetComponent(ent, out var xform))
             {
@@ -986,6 +951,8 @@ public sealed partial class BiomeSystem : SharedBiomeSystem
 
             Del(ent);
         }
+
+        component.LoadedEntities.Remove(chunk);
 
         // Unset tiles (if the data is custom)
 
