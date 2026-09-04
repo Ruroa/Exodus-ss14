@@ -158,6 +158,12 @@ public abstract partial class CESharedZLevelsSystem
         }
 
         var transform = Transform(entity);
+        if (!_zMapQuery.HasComp(transform.MapUid))
+        {
+            SleepBody((entity.Owner, entity.Comp));
+            return;
+        }
+
         var parent = transform.ParentUid;
 
         var onMap = parent == transform.GridUid || parent == transform.MapUid;

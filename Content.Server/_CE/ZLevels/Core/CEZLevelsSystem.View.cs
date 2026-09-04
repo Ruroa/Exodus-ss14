@@ -132,8 +132,11 @@ public sealed partial class CEZLevelsSystem
 
     private void OnViewerMetaFlagRemoveAttempt(Entity<CEZLevelViewerComponent> ent, ref MetaFlagRemoveAttemptEvent args)
     {
-        if (args.Flag == MetaDataFlags.ExtraTransformEvents && ent.Comp.LifeStage <= ComponentLifeStage.Running)
-            args.Cancelled = true;
+        if ((args.ToRemove & MetaDataFlags.ExtraTransformEvents) != 0 &&
+            ent.Comp.LifeStage <= ComponentLifeStage.Running)
+        {
+            args.ToRemove &= ~MetaDataFlags.ExtraTransformEvents;
+        }
     }
 
     private void OnEyeTerminating(Entity<EyeComponent> ent, ref EntityTerminatingEvent args)

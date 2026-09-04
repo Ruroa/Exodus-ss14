@@ -33,7 +33,8 @@ public abstract partial class CESharedZLevelsSystem
     private void OnVirtualGround(Entity<CEZPhysicsComponent> ent, ref IsVirtualGroundForMovementEvent args)
     {
         if (!args.Grounded)
-            args.Grounded = ent.Comp.CachedStickyGround && MathF.Abs(DistanceToGround(ent)) <= 0.05f;
+            args.Grounded = ent.Comp.CachedStickyGround &&
+                MathF.Abs(DistanceToGround(new Entity<CEZPhysicsComponent?>(ent.Owner, ent.Comp))) <= 0.05f;
     }
 
     /// <summary>
