@@ -68,7 +68,7 @@ public sealed class ZLevelMapSystem : EntitySystem
                 .ToList()
             : new List<(Robust.Shared.Maths.Vector2i GridIndices, Tile Tile)>();
 
-        var mapEntity = _mapManager.GetMap(mapId);
+        var mapEntity = _mapSystem.GetMap(mapId);
         for (var level = MinimumLevel; level <= MaximumLevel; level++)
         {
             if (existingLevels.Contains(level))
