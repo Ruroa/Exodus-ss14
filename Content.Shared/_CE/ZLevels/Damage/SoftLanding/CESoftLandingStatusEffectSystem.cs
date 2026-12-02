@@ -10,7 +10,6 @@ public sealed partial class CESoftLandingStatusEffectSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private StandingStateSystem _standingState = default!;
 
-    [SubscribeLocalEvent]
     private void OnFallingDamageCalculate(Entity<CESoftLandingStatusEffectComponent> ent, ref StatusEffectRelayedEvent<CEZFallingDamageCalculateEvent> args)
     {
         var target = args.AppliedTo;
@@ -34,4 +33,11 @@ public sealed partial class CESoftLandingStatusEffectSystem : EntitySystem
             _popup.PopupPredicted(Loc.GetString("ce-soft-landing-too-high"), target, target, PopupType.SmallCaution);
         }
     }
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<CESoftLandingStatusEffectComponent, StatusEffectRelayedEvent<CEZFallingDamageCalculateEvent>>(OnFallingDamageCalculate);
+    }
+
 }

@@ -123,7 +123,6 @@ public sealed partial class CEZLevelToolTileSystem : EntitySystem
         _tool.UseTool(ent, user, ent, tileComp.Delay, tool.Qualities, doAfterArgs, out _, toolComponent: tool);
     }
 
-    [SubscribeLocalEvent]
     private void OnToolTileComplete(Entity<CEZLevelToolTileComponent> ent, ref CEZLevelTileToolDoAfterEvent args)
     {
         if (args.Handled || args.Cancelled)
@@ -200,6 +199,13 @@ public sealed partial class CEZLevelToolTileSystem : EntitySystem
         if (TryComp<PhysicsComponent>(item, out var physics))
             _physics.ApplyLinearImpulse(item, _random.NextVector2(0f, 1.5f), body: physics);
     }
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<CEZLevelToolTileComponent, CEZLevelTileToolDoAfterEvent>(OnToolTileComplete);
+    }
+
 }
 
 [Serializable, NetSerializable]

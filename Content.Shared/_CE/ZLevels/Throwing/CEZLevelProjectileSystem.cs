@@ -5,6 +5,7 @@
 
 using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared.Projectiles;
+using Content.Shared.Weapons.Ranged.Events;
 
 namespace Content.Shared._CE.ZLevels.Throwing;
 
@@ -16,17 +17,30 @@ namespace Content.Shared._CE.ZLevels.Throwing;
 /// </summary>
 public sealed partial class CEZLevelProjectileSystem : EntitySystem
 {
-    [SubscribeLocalEvent]
-    private void OnShot(Entity<CEZPhysicsComponent> ent, ref ProjectileShotEvent args)
+
+    private void OnAmmoShot(AmmoShotEvent args)
     {
-        ent.Comp.Disabled = true;
-        DirtyField(ent, ent.Comp, nameof(CEZPhysicsComponent.Disabled));
+        foreach (var projectile in args.FiredProjectiles)
+        {
+            if (!TryComp<CEZPhysicsComponent>(projectile, out var zPhysics))
+                continue;
+
+            zPhysics.Disabled = true;
+            DirtyField(projectile, zPhysics, nameof(CEZPhysicsComponent.Disabled));
+        }
     }
 
-    [SubscribeLocalEvent]
     private void OnEmbed(Entity<CEZPhysicsComponent> ent, ref EmbedEvent args)
     {
         ent.Comp.Disabled = false;
         DirtyField(ent, ent.Comp, nameof(CEZPhysicsComponent.Disabled));
     }
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<AmmoShotEvent>(OnAmmoShot);
+        SubscribeLocalEvent<CEZPhysicsComponent, EmbedEvent>(OnEmbed);
+    }
+
 }

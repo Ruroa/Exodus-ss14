@@ -22,7 +22,6 @@ public sealed partial class CEZLevelsRoofSystem : CESharedZLevelsRoofSystem
     private readonly HashSet<Vector2i> _roofMap = new();
     private readonly HashSet<Vector2i> _weatherMap = new();
 
-    [SubscribeLocalEvent]
     private void OnMapNetworkUpdated(CEZLevelMapNetworkUpdatedEvent args)
     {
         if (!TryComp<CEZMapNetworkComponent>(args.Network, out var network))
@@ -35,7 +34,7 @@ public sealed partial class CEZLevelsRoofSystem : CESharedZLevelsRoofSystem
     /// The marker can be (re)created after the network was built, e.g. when z-network components are added
     /// on MapInit of a map that was uninitialized at network creation, wiping the weather mask.
     /// </summary>
-    [SubscribeLocalEvent]
+
     private void OnZLevelRoofStartup(Entity<CEZLevelRoofComponent> ent, ref ComponentStartup args)
     {
         if (!ZMapQuery.HasComp(ent) || !ZLevel.TryGetMapNetwork(ent.Owner, out var network))
@@ -47,7 +46,7 @@ public sealed partial class CEZLevelsRoofSystem : CESharedZLevelsRoofSystem
     /// <summary>
     /// Propagates roof and weather state down through the z-map network.
     /// </summary>
-    [SubscribeLocalEvent]
+
     private void OnTileChanged(Entity<CEZLevelRoofComponent> ent, ref TileChangedEvent args)
     {
         if (!GridQuery.TryComp(ent, out var currentMapGrid))
@@ -152,4 +151,13 @@ public sealed partial class CEZLevelsRoofSystem : CESharedZLevelsRoofSystem
             }
         }
     }
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<CEZLevelMapNetworkUpdatedEvent>(OnMapNetworkUpdated);
+        SubscribeLocalEvent<CEZLevelRoofComponent, ComponentStartup>(OnZLevelRoofStartup);
+        SubscribeLocalEvent<CEZLevelRoofComponent, TileChangedEvent>(OnTileChanged);
+    }
+
 }

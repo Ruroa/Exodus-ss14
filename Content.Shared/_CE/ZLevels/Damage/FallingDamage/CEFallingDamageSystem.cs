@@ -4,7 +4,7 @@
  */
 
 using Content.Shared._CE.ZLevels.Core;
-using Content.Shared.Damage.Systems;
+using Content.Shared.Damage;
 using Content.Shared.Effects;
 using Robust.Shared.Analyzers;
 
@@ -15,10 +15,16 @@ public sealed partial class CEFallingDamageSystem : EntitySystem
     [Dependency] private DamageableSystem _damageable = default!;
     [Dependency] private SharedColorFlashEffectSystem _colorFlash = default!;
 
-    [SubscribeLocalEvent]
     private void OnFallOnMe(Entity<CEFallingDamageComponent> ent, ref CEZFellOnMeEvent args)
     {
         if (_damageable.TryChangeDamage(args.Fallen, ent.Comp.Damage * args.Speed))
             _colorFlash.RaiseEffect(Color.Red, new List<EntityUid> { args.Fallen }, CEFilter.ZPvsExcept(args.Fallen, EntityManager));
     }
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<CEFallingDamageComponent, CEZFellOnMeEvent>(OnFallOnMe);
+    }
+
 }

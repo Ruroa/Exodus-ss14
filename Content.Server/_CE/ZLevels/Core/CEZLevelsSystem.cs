@@ -31,9 +31,16 @@ public sealed partial class CEZLevelsSystem : CESharedZLevelsSystem
         base.Initialize();
 
         InitView();
+        SubscribeLocalEvent<CEZMapNetworkComponent, CEZLevelMapNetworkUpdatedEvent>(OnMapNetworkUpdated);
+        SubscribeLocalEvent<CEZLevelViewerComponent, MapInitEvent>(OnViewerInit);
+        SubscribeLocalEvent<CEZLevelViewerComponent, ComponentRemove>(OnCompRemove);
+        SubscribeLocalEvent<PlayerAttachedEvent>(OnPlayerAttached);
+        SubscribeLocalEvent<PlayerDetachedEvent>(OnPlayerDetached);
+        SubscribeLocalEvent<CEZLevelViewerComponent, MapUidChangedEvent>(OnViewerMapUidChanged);
+        SubscribeLocalEvent<CEZMapComponent, EntityTerminatingEvent>(OnZMapTerminating);
+        SubscribeLocalEvent<CEStationZLevelsComponent, StationPostInitEvent>(OnStationPostInit);
     }
 
-    [SubscribeLocalEvent]
     private void OnZMapTerminating(Entity<CEZMapComponent> ent, ref EntityTerminatingEvent args)
     {
         var networkUid = ent.Comp.NetworkUid;
@@ -46,7 +53,6 @@ public sealed partial class CEZLevelsSystem : CESharedZLevelsSystem
         TryRemoveMapsFromNetwork((networkUid, network), new[] { ent.Owner });
     }
 
-    [SubscribeLocalEvent]
     private void OnStationPostInit(Entity<CEStationZLevelsComponent> ent, ref StationPostInitEvent args)
     {
         if (ent.Comp.MapsAbove.Count == 0 && ent.Comp.MapsBelow.Count == 0)

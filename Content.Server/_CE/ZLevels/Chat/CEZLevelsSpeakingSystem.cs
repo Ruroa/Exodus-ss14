@@ -33,9 +33,9 @@ public sealed partial class CEZLevelsSpeakingSystem : EntitySystem
         base.Initialize();
 
         _mapQuery = GetEntityQuery<MapComponent>();
+        SubscribeLocalEvent<CEZLevelViewerComponent, EntitySpokeEvent>(OnSpoke);
     }
 
-    [SubscribeLocalEvent]
     private void OnSpoke(Entity<CEZLevelViewerComponent> ent, ref EntitySpokeEvent args)
     {
         var xform = Transform(ent);

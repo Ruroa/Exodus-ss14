@@ -29,6 +29,8 @@ public sealed partial class CEClientTileVolumeSystem : EntitySystem
     {
         base.Initialize();
         Subs.CVar(_cfg, CCVars.CEZLevelsRenderingTileVolume, OnEnabledChanged, true);
+        SubscribeLocalEvent<CETileVolumeCacheComponent, TileChangedEvent>(OnTileChanged);
+        SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
     }
 
     public override void Shutdown()
@@ -50,7 +52,6 @@ public sealed partial class CEClientTileVolumeSystem : EntitySystem
         }
     }
 
-    [SubscribeLocalEvent]
     private void OnTileChanged(Entity<CETileVolumeCacheComponent> ent, ref TileChangedEvent args)
     {
         if (args.Changes.Length == 0)
@@ -71,7 +72,6 @@ public sealed partial class CEClientTileVolumeSystem : EntitySystem
         }
     }
 
-    [SubscribeLocalEvent]
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
     {
         if (!args.WasModified<ContentTileDefinition>())

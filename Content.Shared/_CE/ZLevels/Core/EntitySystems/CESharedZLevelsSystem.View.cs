@@ -17,7 +17,6 @@ public abstract partial class CESharedZLevelsSystem
 {
     [Dependency] protected ITileDefinitionManager TilDefMan = null!;
 
-    [SubscribeLocalEvent]
     private void OnToggleLookUp(Entity<CEZLevelViewerComponent> entity, ref ToggleActionEvent args)
     {
         if (args.Handled)

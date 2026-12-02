@@ -8,7 +8,6 @@ using Content.Shared._CE.ZLevels.Core.EntitySystems;
 using Content.Shared.CCVar;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
-using Content.Shared.Damage.Systems;
 using Content.Shared.Effects;
 using Content.Shared.Stunnable;
 using Robust.Shared.Analyzers;
@@ -47,9 +46,9 @@ public sealed partial class CEZLevelDamageSystem : EntitySystem
         _config.OnValueChanged(CCVars.CEBaseFallingOtherDamage, i => BaseFallingOtherDamage = i, true);
         _config.OnValueChanged(CCVars.CEBaseFallingStunTime, i => BaseFallingStunTime = i, true);
         _config.OnValueChanged(CCVars.CEBaseFallingOtherStunTime, i => BaseFallingOtherStunTime = i, true);
+        SubscribeLocalEvent<PhysicsComponent, CEZLevelHitEvent>(OnFallDamage);
     }
 
-    [SubscribeLocalEvent]
     private void OnFallDamage(Entity<PhysicsComponent> ent, ref CEZLevelHitEvent args)
     {
         if (!_proto.Resolve(PhysicalDamageType, out var damageType))

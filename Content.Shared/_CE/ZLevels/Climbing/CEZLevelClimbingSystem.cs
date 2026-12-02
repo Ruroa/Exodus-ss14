@@ -18,7 +18,6 @@ namespace Content.Shared._CE.ZLevels.Climbing;
 public sealed partial class CEZLevelClimbingSystem : EntitySystem
 {
 
-    [SubscribeLocalEvent]
     private void OnPreventCollide(Entity<CEZPhysicsComponent> ent, ref PreventCollideEvent args)
     {
         if (ent.Comp.Disabled)
@@ -30,4 +29,11 @@ public sealed partial class CEZLevelClimbingSystem : EntitySystem
         if (HasComp<ClimbableComponent>(args.OtherEntity))
             args.Cancelled = true;
     }
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<CEZPhysicsComponent, PreventCollideEvent>(OnPreventCollide);
+    }
+
 }

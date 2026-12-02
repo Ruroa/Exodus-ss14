@@ -17,32 +17,27 @@ public abstract partial class CESharedZLevelsSystem
 
     public IReadOnlyList<EntityUid> ActiveBodies => _activeBodies;
 
-    [SubscribeLocalEvent]
     private void OnMapInit(Entity<CEZPhysicsComponent> entity, ref MapInitEvent args)
     {
         RefreshBody(entity);
         SyncCurrentZLevel(entity);
     }
 
-    [SubscribeLocalEvent]
     private void OnShutdown(Entity<CEZPhysicsComponent> entity, ref ComponentShutdown args)
     {
         SleepBody((entity, entity));
     }
 
-    [SubscribeLocalEvent]
     private void OnAnchorStateChanged(Entity<CEZPhysicsComponent> entity, ref AnchorStateChangedEvent args)
     {
         RefreshBody(entity);
     }
 
-    [SubscribeLocalEvent]
     private void OnPhysicsBodyTypeChanged(Entity<CEZPhysicsComponent> entity, ref PhysicsBodyTypeChangedEvent args)
     {
         RefreshBody(entity);
     }
 
-    [SubscribeLocalEvent]
     private void OnParentChanged(Entity<CEZPhysicsComponent> entity, ref EntParentChangedMessage args)
     {
         RefreshBody(entity);

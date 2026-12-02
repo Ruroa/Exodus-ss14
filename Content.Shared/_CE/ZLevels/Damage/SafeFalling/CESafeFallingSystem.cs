@@ -9,7 +9,6 @@ namespace Content.Shared._CE.ZLevels.Damage.SafeFalling;
 public sealed partial class CESafeFallingSystem : EntitySystem
 {
 
-    [SubscribeLocalEvent]
     private void OnFallingDamageCalculate(Entity<CESafeFallingComponent> ent, ref CEZFallingDamageCalculateEvent args)
     {
         if (args.Fallen == ent.Owner)
@@ -18,4 +17,11 @@ public sealed partial class CESafeFallingSystem : EntitySystem
         args.DamageMultiplier *= ent.Comp.DamageMultiplier;
         args.StunMultiplier *= ent.Comp.StunMultiplier;
     }
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<CESafeFallingComponent, CEZFallingDamageCalculateEvent>(OnFallingDamageCalculate);
+    }
+
 }

@@ -8,7 +8,7 @@ using Content.Shared._CE.ZLevels.Core.EntitySystems;
 using Content.Shared._CE.ZLevels.Flight.Components;
 using Content.Shared.Actions;
 using Content.Shared.Audio;
-using Content.Shared.Damage.Systems;
+using Content.Shared.Damage;
 using Content.Shared.DoAfter;
 using Content.Shared.Gravity;
 using Content.Shared.Mobs;
@@ -35,9 +35,25 @@ public abstract partial class CESharedZFlightSystem : EntitySystem
         base.Initialize();
 
         ZPhyzQuery = GetEntityQuery<CEZPhysicsComponent>();
+        SubscribeLocalEvent<CEZFlyerComponent, CEZLevelChasmAttempt>(OnFlightChasmAttempt);
+        SubscribeLocalEvent<CEZFlyerComponent, IsWeightlessEvent>(CheckWeightless);
+        SubscribeLocalEvent<CEZFlyerComponent, DamageChangedEvent>(OnDamageDealt);
+        SubscribeLocalEvent<CEZFlyerComponent, MobStateChangedEvent>(OnMobStateChanged);
+        SubscribeLocalEvent<CEZFlyerComponent, KnockedDownEvent>(OnKnockDowned);
+        SubscribeLocalEvent<CEZFlyerComponent, StunnedEvent>(OnStunned);
+        SubscribeLocalEvent<CEZPhysicsComponent, CEFlightStartedEvent>(OnStartFlight);
+        SubscribeLocalEvent<CEZPhysicsComponent, CEFlightStoppedEvent>(OnStopFlight);
+        SubscribeLocalEvent<CEZFlyerComponent, CEGetZVelocityEvent>(OnGetZVelocity);
+        SubscribeLocalEvent<CEZFlyerComponent, CERefreshVelocityRaiseEvent>(OnRefreshVelocityRaise);
+        SubscribeLocalEvent<CEZFlyerComponent, CECheckGravityEvent>(OnGetGravity);
+        SubscribeLocalEvent<CEControllableFlightComponent, CEFlightStoppedEvent>(OnControllableFlightStopped);
+        SubscribeLocalEvent<CEControllableFlightComponent, CEFlightStartedEvent>(OnControllableFlightStarted);
+        SubscribeLocalEvent<CEControllableFlightComponent, CEZFlightActionUp>(OnZLevelUp);
+        SubscribeLocalEvent<CEControllableFlightComponent, CEZFlightActionDown>(OnZLevelDown);
+        SubscribeLocalEvent<CEControllableFlightComponent, ToggleActionEvent>(OnZLevelToggle);
+        SubscribeLocalEvent<CEControllableFlightComponent, CEStartFlightDoAfterEvent>(OnStartFlightDoAfter);
     }
 
-    [SubscribeLocalEvent]
     private void OnFlightChasmAttempt(Entity<CEZFlyerComponent> ent, ref CEZLevelChasmAttempt args)
     {
         if (!ent.Comp.Active || args.Cancelled)
@@ -54,7 +70,6 @@ public abstract partial class CESharedZFlightSystem : EntitySystem
             _zLevel.SetZVelocity((ent.Owner, zPhys), 0f);
     }
 
-    [SubscribeLocalEvent]
     private void CheckWeightless(Entity<CEZFlyerComponent> ent, ref IsWeightlessEvent args)
     {
         if (!ent.Comp.Active || args.Handled)
@@ -64,60 +79,38 @@ public abstract partial class CESharedZFlightSystem : EntitySystem
         args.Handled = true;
     }
 
-    [SubscribeLocalEvent]
-    private void OnDamageDealt(Entity<CEZFlyerComponent> ent, ref DamageDealtEvent args)
+    private void OnDamageDealt(Entity<CEZFlyerComponent> ent, ref DamageChangedEvent args)
     {
-        if (!args.InterruptsDoAfters)
-            return;
-
-        var damageIncreased = false;
-        foreach (var amount in args.Damage.DamageDict.Values)
-        {
-            if (amount <= 0)
-                continue;
-
-            damageIncreased = true;
-            break;
-        }
-
-        if (!damageIncreased)
-            return;
-
-        DeactivateFlight((ent, ent));
+        if (args.InterruptsDoAfters && args.DamageIncreased)
+            DeactivateFlight((ent, ent));
     }
 
-    [SubscribeLocalEvent]
     private void OnMobStateChanged(Entity<CEZFlyerComponent> ent, ref MobStateChangedEvent args)
     {
         DeactivateFlight((ent, ent));
     }
 
-    [SubscribeLocalEvent]
     private void OnKnockDowned(Entity<CEZFlyerComponent> ent, ref KnockedDownEvent args)
     {
         DeactivateFlight((ent, ent));
     }
 
-    [SubscribeLocalEvent]
     private void OnStunned(Entity<CEZFlyerComponent> ent, ref StunnedEvent args)
     {
         DeactivateFlight((ent, ent));
     }
 
-    [SubscribeLocalEvent]
     private void OnStartFlight(Entity<CEZPhysicsComponent> ent, ref CEFlightStartedEvent args)
     {
         SetTargetHeight(ent.Owner, ent.Comp.CurrentZLevel);
         StartFlightVisuals(ent.Owner);
     }
 
-    [SubscribeLocalEvent]
     private void OnStopFlight(Entity<CEZPhysicsComponent> ent, ref CEFlightStoppedEvent args)
     {
         StopFlightVisuals(ent.Owner);
     }
 
-    [SubscribeLocalEvent]
     private void OnGetZVelocity(Entity<CEZFlyerComponent> ent, ref CEGetZVelocityEvent args)
     {
         if (!ent.Comp.Active)
@@ -153,14 +146,12 @@ public abstract partial class CESharedZFlightSystem : EntitySystem
         args.VelocityDelta = velocityDelta;
     }
 
-    [SubscribeLocalEvent]
     private void OnRefreshVelocityRaise(Entity<CEZFlyerComponent> ent, ref CERefreshVelocityRaiseEvent args)
     {
         if (ent.Comp.Active)
             args.Raise = true;
     }
 
-    [SubscribeLocalEvent]
     private void OnGetGravity(Entity<CEZFlyerComponent> ent, ref CECheckGravityEvent args)
     {
         if (ent.Comp.Active)
@@ -263,7 +254,6 @@ public sealed partial class CEFlightStartedEvent : EntityEventArgs;
 /// </summary>
 public sealed partial class CEFlightStoppedEvent : EntityEventArgs;
 
-
 /// <summary>
 /// Instant Action, raising the target flight level by 1
 /// </summary>
@@ -277,7 +267,6 @@ public sealed partial class CEZFlightActionUp : InstantActionEvent
 public sealed partial class CEZFlightActionDown : InstantActionEvent
 {
 }
-
 
 [Serializable, NetSerializable]
 public enum CEFlightVisuals

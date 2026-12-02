@@ -31,9 +31,10 @@ public sealed partial class CEClientZLevelsSystem : CESharedZLevelsSystem
         base.Initialize();
         _overlay.AddOverlay(new CEZLevelBlurOverlay());
         _overlay.AddOverlay(new CEZLevelFogOverlay());
+        SubscribeLocalEvent<CEZPhysicsComponent, GetEyeOffsetEvent>(OnEyeOffset);
+        SubscribeLocalEvent<CEZPhysicsComponent, ComponentStartup>(OnStartup);
     }
 
-    [SubscribeLocalEvent]
     private void OnEyeOffset(Entity<CEZPhysicsComponent> ent, ref GetEyeOffsetEvent args)
     {
         Angle rotation = _eye.CurrentEye.Rotation * -1;
@@ -54,7 +55,6 @@ public sealed partial class CEClientZLevelsSystem : CESharedZLevelsSystem
         return zPhys.LocalPosition;
     }
 
-    [SubscribeLocalEvent]
     private void OnStartup(Entity<CEZPhysicsComponent> ent, ref ComponentStartup args)
     {
         if (!TryComp<SpriteComponent>(ent, out var sprite))

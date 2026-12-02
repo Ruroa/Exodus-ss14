@@ -31,7 +31,6 @@ public sealed partial class CELadderSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private StandingStateSystem _standing = default!;
 
-
     [Dependency] private EntityQuery<CELadderComponent> _ladderQuery = default!;
     [Dependency] private EntityQuery<CEZFlyerComponent> _flyerQuery = default!;
     [Dependency] private EntityQuery<CEZPhysicsComponent> _zPhysicsQuery = default!;
@@ -48,7 +47,6 @@ public sealed partial class CELadderSystem : EntitySystem
     /// </summary>
     private const float GroundTolerance = 0.05f;
 
-    [SubscribeLocalEvent]
     private void OnStartCollide(Entity<CELadderComponent> ent, ref StartCollideEvent args)
     {
         // Only the mob's main hard fixture counts, so extra sensor fixtures can't hold on by themselves.
@@ -66,7 +64,6 @@ public sealed partial class CELadderSystem : EntitySystem
         _zLevel.WakeBody(args.OtherEntity);
     }
 
-    [SubscribeLocalEvent]
     private void OnEndCollide(Entity<CELadderComponent> ent, ref EndCollideEvent args)
     {
         if (!args.OtherFixture.Hard
@@ -78,7 +75,6 @@ public sealed partial class CELadderSystem : EntitySystem
         TryLetGo((args.OtherEntity, climber));
     }
 
-    [SubscribeLocalEvent]
     private void OnBeforeMapMove(Entity<CELadderClimberComponent> ent, ref CEZLevelBeforeMapMoveEvent args)
     {
         // Climbing out keeps holding the ladder we came up on; going down drops it and the sensors below take over.
@@ -90,20 +86,17 @@ public sealed partial class CELadderSystem : EntitySystem
         Dirty(ent);
     }
 
-    [SubscribeLocalEvent]
     private void OnClimberShutdown(Entity<CELadderClimberComponent> ent, ref ComponentShutdown args)
     {
         _zLevel.RefreshVelocityRaiseEvent(ent.Owner);
     }
 
-    [SubscribeLocalEvent]
     private void OnRefreshVelocityRaise(Entity<CELadderClimberComponent> ent, ref CERefreshVelocityRaiseEvent args)
     {
         if (ent.Comp.LifeStage <= ComponentLifeStage.Running)
             args.Raise = true;
     }
 
-    [SubscribeLocalEvent]
     private void OnMoveInput(Entity<CELadderClimberComponent> ent, ref MoveInputEvent args)
     {
         // Pushing into the wall doesn't move the body, so nothing else would wake it up to start climbing.
@@ -111,7 +104,6 @@ public sealed partial class CELadderSystem : EntitySystem
             _zLevel.WakeBody(ent.Owner);
     }
 
-    [SubscribeLocalEvent]
     private void OnGetZVelocity(Entity<CELadderClimberComponent> ent, ref CEGetZVelocityEvent args)
     {
         if (!TryGetGrip(ent, out var ladder, out var fromBelow))
@@ -282,4 +274,17 @@ public sealed partial class CELadderSystem : EntitySystem
 
         _audio.PlayPredicted(ladder.Comp.StepSound, climber, climber);
     }
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<CELadderComponent, StartCollideEvent>(OnStartCollide);
+        SubscribeLocalEvent<CELadderComponent, EndCollideEvent>(OnEndCollide);
+        SubscribeLocalEvent<CELadderClimberComponent, CEZLevelBeforeMapMoveEvent>(OnBeforeMapMove);
+        SubscribeLocalEvent<CELadderClimberComponent, ComponentShutdown>(OnClimberShutdown);
+        SubscribeLocalEvent<CELadderClimberComponent, CERefreshVelocityRaiseEvent>(OnRefreshVelocityRaise);
+        SubscribeLocalEvent<CELadderClimberComponent, MoveInputEvent>(OnMoveInput);
+        SubscribeLocalEvent<CELadderClimberComponent, CEGetZVelocityEvent>(OnGetZVelocity);
+    }
+
 }

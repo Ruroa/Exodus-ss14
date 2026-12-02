@@ -21,7 +21,6 @@ public sealed partial class CEZLevelChasmSystem : EntitySystem
 
     private static readonly SoundPathSpecifier FallingSound = new("/Audio/Effects/falling.ogg");
 
-    [SubscribeLocalEvent]
     private void OnFallOutOfBounds(Entity<CEZLevelChasmComponent> ent, ref CEZLevelFallOutOfBoundsEvent args)
     {
         var player = args.Player;
@@ -40,4 +39,11 @@ public sealed partial class CEZLevelChasmSystem : EntitySystem
         falling.NextDeletionTime = _timing.CurTime + falling.DeletionTime;
         _blocker.UpdateCanMove(player);
     }
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<CEZLevelChasmComponent, CEZLevelFallOutOfBoundsEvent>(OnFallOutOfBounds);
+    }
+
 }
