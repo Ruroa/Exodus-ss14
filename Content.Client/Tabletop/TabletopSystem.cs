@@ -300,7 +300,7 @@ namespace Content.Client.Tabletop
             var clampedPosition = Vector2.Clamp(coordinates.Position, min, max);
 
             // Use the eye's map ID, we don't want anything moving to a different map!
-            return new MapCoordinates(clampedPosition, eye.Position.MapId);
+            return new MapCoordinates(clampedPosition, eye.Position.MapId, eye.Position.Z);
         }
 
         #endregion

@@ -22,7 +22,7 @@ public sealed partial class SalvageSystem
     private EntityQuery<SalvageMobRestrictionsComponent> _salvMobQuery;
     private EntityQuery<MobStateComponent> _mobStateQuery;
 
-    private List<(Entity<TransformComponent> Entity, EntityUid MapUid, Vector2 LocalPosition)> _detachEnts = new();
+    private List<(Entity<TransformComponent> Entity, EntityUid MapUid, Vector2 LocalPosition, int Z)> _detachEnts = new();
 
     private void InitializeMagnet()
     {
@@ -161,7 +161,7 @@ public sealed partial class SalvageSystem
                     continue;
 
                 // Can't parent directly to map as it runs grid traversal.
-                _detachEnts.Add(((mobUid, xform), xform.MapUid.Value, _transform.GetWorldPosition(xform)));
+                _detachEnts.Add(((mobUid, xform), xform.MapUid.Value, _transform.GetWorldPosition(xform), _transform.GetWorldZ(xform)));
                 _transform.DetachEntity(mobUid, xform);
             }
 
@@ -173,7 +173,7 @@ public sealed partial class SalvageSystem
 
             foreach (var entity in _detachEnts)
             {
-                _transform.SetCoordinates(entity.Entity.Owner, new EntityCoordinates(entity.MapUid, entity.LocalPosition));
+                _transform.SetCoordinates(entity.Entity.Owner, new EntityCoordinates(entity.MapUid, entity.LocalPosition, entity.Z));
             }
 
             data.Comp.ActiveEntities = null;

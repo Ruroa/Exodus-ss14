@@ -609,6 +609,9 @@ namespace Content.Shared.Interaction
             int collisionMask = (int) InRangeUnobstructedMask,
             Ignored? predicate = null)
         {
+            if (origin.MapId != other.MapId || origin.Z != other.Z)
+                return 0f;
+
             var dir = other.Position - origin.Position;
 
             if (dir.LengthSquared().Equals(0f))
@@ -616,7 +619,7 @@ namespace Content.Shared.Interaction
 
             predicate ??= _ => false;
             var ray = new CollisionRay(origin.Position, dir.Normalized(), collisionMask);
-            var rayResults = _broadphase.IntersectRayWithPredicate(origin.MapId, ray, dir.Length(), predicate.Invoke, false).ToList();
+            var rayResults = _broadphase.IntersectRayWithPredicate(origin.MapId, ray, dir.Length(), predicate.Invoke, false, origin.Z).ToList();
 
             if (rayResults.Count == 0)
                 return dir.Length();

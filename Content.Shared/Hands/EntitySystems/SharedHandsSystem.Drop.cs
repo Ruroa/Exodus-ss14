@@ -162,7 +162,7 @@ public abstract partial class SharedHandsSystem
 
         // otherwise, also move dropped item and rotate it properly according to grid/map
         var (itemPos, itemRot) = TransformSystem.GetWorldPositionRotation(entity.Value);
-        var origin = new MapCoordinates(itemPos, itemXform.MapID);
+        var origin = new MapCoordinates(itemPos, itemXform.MapID, TransformSystem.GetWorldZ(itemXform));
         var target = TransformSystem.ToMapCoordinates(targetDropLocation.Value);
         TransformSystem.SetWorldPositionRotation(entity.Value, GetFinalDropCoordinates(ent, origin, target, entity.Value), itemRot);
         return true;
@@ -204,7 +204,7 @@ public abstract partial class SharedHandsSystem
             if (dropVector.Length() > SharedInteractionSystem.InteractionRange)
             {
                 dropVector = dropVector.Normalized() * SharedInteractionSystem.InteractionRange;
-                target = new MapCoordinates(origin.Position + dropVector, target.MapId);
+                target = new MapCoordinates(origin.Position + dropVector, target.MapId, target.Z);
             }
 
             dropLength = _interactionSystem.UnobstructedDistance(origin, target, predicate: e => e == user || e == held);
