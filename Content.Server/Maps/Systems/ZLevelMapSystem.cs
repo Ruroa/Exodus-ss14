@@ -76,12 +76,13 @@ public sealed class ZLevelMapSystem : EntitySystem
 
             var floor = _mapManager.CreateGridEntity(mapId);
             var xform = Transform(floor.Owner);
+            var floorEntity = (floor.Owner, xform, MetaData(floor.Owner));
 
             if (hasSourceGrid)
             {
                 var sourceXform = Transform(sourceGrid.Owner);
                 _transformSystem.SetCoordinates(
-                    floor.Owner,
+                    floorEntity,
                     new EntityCoordinates(mapEntity, sourceXform.LocalPosition, level),
                     rotation: sourceXform.LocalRotation,
                     unanchor: false);
@@ -89,7 +90,7 @@ public sealed class ZLevelMapSystem : EntitySystem
             else
             {
                 _transformSystem.SetCoordinates(
-                    floor.Owner,
+                    floorEntity,
                     new EntityCoordinates(mapEntity, xform.LocalPosition, level),
                     unanchor: false);
             }
