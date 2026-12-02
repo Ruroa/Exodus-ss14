@@ -1,6 +1,8 @@
 using Content.Shared.Administration;
 using Content.Shared.Ghost;
+using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared.Maps.Components;
+using Content.Server.Maps.Systems;
 using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -13,7 +15,7 @@ public sealed class GhostZLevelCommand : IConsoleCommand
     [Dependency] private readonly IEntityManager _entities = default!;
 
     public string Command => "ghostz";
-    public string Description => "Changes an observer ghost's debug Z level.";
+    public string Description => "Moves an observer ghost between connected map levels.";
     public string Help => "ghostz <up|down|-5..5>";
 
     public void Execute(IConsoleShell shell, string argStr, string[] args)
@@ -37,22 +39,35 @@ public sealed class GhostZLevelCommand : IConsoleCommand
             return;
         }
 
+        var transformSystem = _entities.System<SharedTransformSystem>();
+        var mapUid = transformSystem.GetMapCoordinates(entity).MapId;
+        var mapEntity = _entities.System<SharedMapSystem>().GetMap(mapUid);
+
+        if (!_entities.TryGetComponent<CEZMapComponent>(mapEntity, out var zMap))
+        {
+            shell.WriteError("This map is not part of a Z-level network.");
+            return;
+        }
+
         int targetLevel;
         if (args[0].Equals("up", StringComparison.OrdinalIgnoreCase))
-            targetLevel = zLevel.Level + 1;
+            targetLevel = zMap.Depth + 1;
         else if (args[0].Equals("down", StringComparison.OrdinalIgnoreCase))
-            targetLevel = zLevel.Level - 1;
+            targetLevel = zMap.Depth - 1;
         else if (!int.TryParse(args[0], out targetLevel))
         {
             shell.WriteError(Help);
             return;
         }
 
-        zLevel.Level = Math.Clamp(targetLevel, ZLevelComponent.MinimumLevel, ZLevelComponent.MaximumLevel);
-        var transformSystem = _entities.System<SharedTransformSystem>();
-        var currentCoordinates = transformSystem.GetMapCoordinates(entity);
-        transformSystem.SetMapCoordinates(entity, new MapCoordinates(currentCoordinates.Position, currentCoordinates.MapId, zLevel.Level));
+        if (!_entities.System<ZLevelMapSystem>().TryMoveEntityToDepth(entity, targetLevel))
+        {
+            shell.WriteError($"There is no connected map at level {targetLevel}.");
+            return;
+        }
+
+        zLevel.Level = targetLevel;
         _entities.Dirty(entity, zLevel);
-        shell.WriteLine($"Debug Z level: {zLevel.Level:+#;-#;0}");
+        shell.WriteLine($"Debug map level: {zLevel.Level:+#;-#;0}");
     }
 }
