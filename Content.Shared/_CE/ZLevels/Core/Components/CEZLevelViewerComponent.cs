@@ -1,15 +1,37 @@
+/*
+ * This file is sublicensed under MIT License
+ * https://github.com/space-wizards/space-station-14/blob/master/LICENSE.TXT
+ */
+
+using Content.Shared._CE.ZLevels.Core.EntitySystems;
 using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._CE.ZLevels.Core.Components;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, UnsavedComponent]
+/// <summary>
+/// Allows entity to see through Z-levels
+/// </summary>
+[UnsavedComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(fieldDeltas: true)]
+[Access(typeof(CESharedZLevelsSystem))]
 public sealed partial class CEZLevelViewerComponent : Component
 {
-    [AutoNetworkedField]
-    public bool LookUp;
-
-    /// <summary>Server-side PVS eyes used to receive the adjacent map levels.</summary>
     public HashSet<EntityUid> Eyes = new();
 
-    public EntityUid? CurrentMap;
+    /// <summary>
+    /// We can look at 1 z-level up.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool LookUp;
+
+    #region Actions
+
+    [DataField]
+    public EntProtoId ActionId = "CEActionToggleLookUp";
+
+    [DataField, AutoNetworkedField]
+    public EntityUid? ActionEntity;
+
+    #endregion
 }

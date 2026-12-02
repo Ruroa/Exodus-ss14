@@ -1,20 +1,27 @@
+/*
+ * This file is sublicensed under MIT License
+ * https://github.com/space-wizards/space-station-14/blob/master/LICENSE.TXT
+ */
+
 using Robust.Shared.GameStates;
 
 namespace Content.Shared._CE.ZLevels.Core.Components;
 
-/// <summary>Links a separate map entity into a vertical map stack.</summary>
+/// <summary>
+/// Automatically added to the map when it appears in zLevelNetwork.
+/// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, UnsavedComponent]
 public sealed partial class CEZMapComponent : Component
 {
-    // Server-only lookup. Clients traverse the network through MapAbove/MapBelow instead.
+    [ViewVariables, AutoNetworkedField]
     public EntityUid NetworkUid;
 
-    [AutoNetworkedField]
+    [ViewVariables, AutoNetworkedField]
     public EntityUid? MapAbove;
 
-    [AutoNetworkedField]
+    [ViewVariables, AutoNetworkedField]
     public EntityUid? MapBelow;
 
-    [AutoNetworkedField]
+    [DataField, AutoNetworkedField]
     public int Depth;
 }

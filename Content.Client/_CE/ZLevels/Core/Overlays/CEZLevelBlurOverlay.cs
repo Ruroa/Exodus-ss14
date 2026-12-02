@@ -1,3 +1,8 @@
+﻿/*
+ * This file is sublicensed under MIT License
+ * https://github.com/space-wizards/space-station-14/blob/master/LICENSE.TXT
+ */
+
 using System.Numerics;
 using Content.Client.Viewport;
 using Robust.Client.Graphics;
@@ -10,24 +15,33 @@ namespace Content.Client._CE.ZLevels.Core.Overlays;
 
 public sealed partial class CEZLevelBlurOverlay : Overlay
 {
-    [Dependency] private IPrototypeManager _prototypes = default!;
-    [Dependency] private IEntityManager _entities = default!;
-
-    private readonly ShaderInstance _blurShader;
-    private readonly ProtoId<ShaderPrototype> _shaderId = "CEZBlur";
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private IEntityManager _entity = default!;
+    private readonly ShaderInstance? _blurShader;
 
     public override bool RequestScreenTexture => true;
     public override OverlaySpace Space => OverlaySpace.WorldSpace;
 
+    private readonly ProtoId<ShaderPrototype> _zBlurShader = "CEZBlur";
+
     public CEZLevelBlurOverlay()
     {
         IoCManager.InjectDependencies(this);
-        _blurShader = _prototypes.Index(_shaderId).InstanceUnique();
+        _blurShader = _proto.Index(_zBlurShader).InstanceUnique();
     }
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        return args.Viewport.Eye is ScalingViewport.ZEye eye && eye.Depth < 0 && args.MapId != MapId.Nullspace;
+        if (args.Viewport.Eye is not ScalingViewport.ZEye zeye)
+            return false;
+
+        if (zeye.Depth >= 0)
+            return false;
+
+        if (args.MapId == MapId.Nullspace)
+            return false;
+
+        return true;
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -35,16 +49,22 @@ public sealed partial class CEZLevelBlurOverlay : Overlay
         if (ScreenTexture == null || args.Viewport.Eye == null)
             return;
 
-        var ambient = new Vector3(0, 0, 1);
-        if (_entities.TryGetComponent<MapLightComponent>(args.MapUid, out var mapLight))
+        var ambientColor = new Vector3(0, 0, 1); //Default blue
+
+        if (_entity.TryGetComponent<MapLightComponent>(args.MapUid, out var mapLight))
         {
-            ambient = new Vector3(mapLight.AmbientLightColor.R, mapLight.AmbientLightColor.G, mapLight.AmbientLightColor.B);
+            ambientColor = new Vector3(
+                mapLight.AmbientLightColor.R,
+                mapLight.AmbientLightColor.G,
+                mapLight.AmbientLightColor.B);
         }
 
-        _blurShader.SetParameter("SCREEN_TEXTURE", ScreenTexture);
-        _blurShader.SetParameter("BLUR_COLOR", ambient);
-        args.WorldHandle.UseShader(_blurShader);
-        args.WorldHandle.DrawRect(args.WorldBounds, Color.White);
-        args.WorldHandle.UseShader(null);
+        _blurShader?.SetParameter("SCREEN_TEXTURE", ScreenTexture);
+        _blurShader?.SetParameter("BLUR_COLOR", ambientColor);
+
+        var worldHandle = args.WorldHandle;
+        worldHandle.UseShader(_blurShader);
+        worldHandle.DrawRect(args.WorldBounds, Color.White);
+        worldHandle.UseShader(null);
     }
 }

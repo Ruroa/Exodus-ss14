@@ -1,0 +1,27 @@
+- type: gameMap
+  id: ExodusZLevelsDebug
+  mapName: Exodus Z-Levels Debug
+  mapPath: /Maps/Test/empty.yml
+  minPlayers: 0
+  stations:
+    Empty:
+      stationProto: StandardNanotrasenStation
+      components:
+        - type: StationNameSetup
+          mapNameTemplate: Exodus Z-Levels Debug
+        - type: StationJobs
+          availableJobs:
+            Passenger: [ -1, -1 ]
+        - type: CEStationZLevels
+          mapsBelow:
+          - /Maps/Test/zlevel_empty.yml
+          - /Maps/Test/zlevel_empty.yml
+          - /Maps/Test/zlevel_empty.yml
+          - /Maps/Test/zlevel_empty.yml
+          - /Maps/Test/zlevel_empty.yml
+          mapsAbove:
+          - /Maps/Test/zlevel_empty.yml
+          - /Maps/Test/zlevel_empty.yml
+          - /Maps/Test/zlevel_empty.yml
+          - /Maps/Test/zlevel_empty.yml
+          - /Maps/Test/zlevel_empty.yml

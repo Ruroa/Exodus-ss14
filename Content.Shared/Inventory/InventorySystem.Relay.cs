@@ -1,4 +1,5 @@
 using Content.Shared.Armor;
+using Content.Shared._CE.ZLevels.Core.EntitySystems;
 using Content.Shared.Atmos;
 using Content.Shared.Chat;
 using Content.Shared.Chemistry;
@@ -38,6 +39,7 @@ public partial class InventorySystem
 {
     public void InitializeRelay()
     {
+        SubscribeLocalEvent<InventoryComponent, CEZLevelChasmAttempt>(RelayInventoryEvent);
         SubscribeLocalEvent<InventoryComponent, DamageModifyEvent>(RelayInventoryEvent);
         SubscribeLocalEvent<InventoryComponent, ElectrocutionAttemptEvent>(RelayInventoryEvent);
         SubscribeLocalEvent<InventoryComponent, SlipAttemptEvent>(RelayInventoryEvent);
