@@ -12,7 +12,7 @@ namespace Content.Server.Maps.Systems;
 /// <summary>Maintains PVS eyes on the separate map entities visible around each player.</summary>
 public sealed class CEZLevelsViewerSystem : EntitySystem
 {
-    private const int MaxLevelsBelow = 5;
+    private const int MaxLevelsBelow = 1;
     private const int MaxLevelsAbove = 1;
 
     [Dependency] private readonly IGameTiming _timing = default!;
