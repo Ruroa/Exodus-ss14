@@ -20,6 +20,7 @@ public sealed class ZLevelMapSystem : CESharedZLevelsSystem
     [Dependency] private readonly IMapManager _mapManager = default!;
     [Dependency] private readonly SharedMapSystem _mapSystem = default!;
     [Dependency] private readonly SharedTransformSystem _transformSystem = default!;
+    [Dependency] private readonly MetaDataSystem _metaDataSystem = default!;
 
     private readonly HashSet<MapId> _pendingMaps = new();
     private bool _creatingLevels;
@@ -111,7 +112,7 @@ public sealed class ZLevelMapSystem : CESharedZLevelsSystem
                     rotation: sourceXform.LocalRotation,
                     unanchor: false);
 
-                MetaData(mapUid).EntityName = $"{MetaData(rootMap).EntityName} [{depth:+#;-#;0}]";
+                _metaDataSystem.SetEntityName(mapUid, $"{MetaData(rootMap).EntityName} [{depth:+#;-#;0}]");
                 levels.Add(depth, mapUid);
                 _mapSystem.InitializeMap(levelMapId);
             }

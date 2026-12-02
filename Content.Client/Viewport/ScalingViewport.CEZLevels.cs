@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Client._CE.ZLevels.Core;
 using Content.Shared._CE.ZLevels.Core.Components;
 using Content.Shared.Maps;
+using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.Graphics;
 using Robust.Shared.Map;
@@ -139,7 +140,7 @@ public sealed partial class ScalingViewport
         return false;
     }
 
-    public sealed partial class ZEye(int depth) : Eye
+    public sealed partial class ZEye(int depth) : Robust.Shared.Graphics.Eye
     {
         public int Depth = depth;
     }
